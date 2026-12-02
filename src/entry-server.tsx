@@ -24,6 +24,7 @@ import HomePage from './pages/HomePage';
 import JournalEntryPage from './pages/JournalEntryPage';
 import JournalPage from './pages/JournalPage';
 import LabPage from './pages/LabPage';
+import LearningJourneyPage from './pages/LearningJourneyPage';
 import LegalPage from './pages/LegalPage';
 import LegalDirectoryPage from './pages/LegalDirectoryPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -54,6 +55,8 @@ const StaticRoutes = () => {
       <Route path="/lab" component={LabPage} />
       <Route path="/lab/:slug">{() => <JournalEntryPage base="lab" />}</Route>
       <Route path="/journal" component={JournalPage} />
+      <Route path="/journal/almanca-yolculugu">{() => <LearningJourneyPage slug="almanca-yolculugu" />}</Route>
+      <Route path="/journal/yolculuk/:slug">{(params) => <LearningJourneyPage slug={params.slug} />}</Route>
       <Route path="/journal/:slug">{() => <JournalEntryPage base="journal" />}</Route>
       <Route path="/contact" component={ContactPage} />
       <Route path="/privacy">{() => <LegalPage kind="privacy" />}</Route>
@@ -135,6 +138,10 @@ const basicMeta: Record<string, LocalizedStaticMetaCopy> = {
   '/journal': localizedMeta(
     { title: 'Journal — Ahmet Cem Karaca', description: 'Mimarlık, ürün geliştirme ve çalışan sistemler üzerine süreçleri, kısıtları ve öğrenilenleri görünür kılan yazılar.', type: 'website' },
     { title: 'Journal — Ahmet Cem Karaca', description: 'Writing on architecture, product development, and working systems that keeps processes, constraints, and lessons visible.', type: 'website' },
+  ),
+  '/journal/almanca-yolculugu': localizedMeta(
+    { title: 'Almanca Yolculuğu (A1 → C1) — Ahmet Cem Karaca', description: 'Sıfırdan C1 seviyesine Almanca öğrenme takip panosu, Kanban müfredatı ve multimodal AI eğitim kiti.', type: 'website' },
+    { title: 'German Journey (A1 → C1) — Ahmet Cem Karaca', description: 'Personal A1-to-C1 German learning dashboard, Kanban curriculum tracker, and multimodal AI training suite.', type: 'website' },
   ),
   '/contact': localizedMeta(
     { title: 'İletişim — Ahmet Cem Karaca', description: 'Bir rol, dijital ürün, mimarlık aracı veya işbirliği üzerine Ahmet Cem Karaca ile iletişime geçin.', type: 'website' },
@@ -273,7 +280,7 @@ export const publishedEntryPaths = (entries: readonly JournalEntry[]) => entries
   .map(journalEntryPath);
 
 const localizablePaths = [
-  '/', '/classic', '/work', '/about', '/lab', '/journal', '/contact', '/privacy', '/terms',
+  '/', '/classic', '/work', '/about', '/lab', '/journal', '/journal/almanca-yolculugu', '/contact', '/privacy', '/terms',
   ...portfolioProjects.filter((project) => project.status === 'published').map((project) => `/work/${project.slug}`),
   ...publishedEntryPaths(allEntries),
 ];

@@ -45,6 +45,8 @@ describe('localized static portfolio output', () => {
     expect(staticPaths).toContain('/en/work');
     expect(staticPaths).toContain('/journal');
     expect(staticPaths).toContain('/en/journal');
+    expect(staticPaths).toContain('/journal/almanca-yolculugu');
+    expect(staticPaths).toContain('/en/journal/almanca-yolculugu');
     expect(staticPaths).toContain('/en/work/attalus');
     expect(staticPaths).not.toContain('/en/wheretogo/privacy');
   });
@@ -63,5 +65,17 @@ describe('localized static portfolio output', () => {
     expect(findPublishedEntryForPath([labNote, releaseNote], '/journal/published-release-note')).toBe(releaseNote);
     expect(findPublishedEntryForPath([labNote], '/journal/published-lab-note')).toBeUndefined();
     expect(findPublishedEntryForPath([releaseNote], '/lab/published-release-note')).toBeUndefined();
+  });
+
+  it('prerenders the German learning journey page in both TR and EN without leaking owner controls', () => {
+    const trHtml = render('/journal/almanca-yolculugu');
+    const enHtml = render('/en/journal/almanca-yolculugu');
+    expect(trHtml).toContain('Almanca Yolculuğu');
+    expect(trHtml).toContain('Saltokunur Ziyaretçi Görünümü');
+    expect(enHtml).toContain('Almanca Yolculuğu');
+    expect(resolveMeta('/journal/almanca-yolculugu')).toMatchObject({
+      locale: 'tr',
+      canonical: 'https://ackaraca.me/journal/almanca-yolculugu',
+    });
   });
 });

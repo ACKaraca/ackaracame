@@ -1,15 +1,20 @@
-import { ArrowUpRight, BookOpen, FlaskConical } from 'lucide-react';
+import { ArrowUpRight, BookOpen, FlaskConical, Sparkles } from 'lucide-react';
 import { Link } from 'wouter';
 import { localize, useAppPreferences } from '../context/AppPreferences';
 import { useContent } from '../context/Content';
 import { journalEntryPath } from '../domain/content';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import '../styles/learning.css';
 
 const copy = {
   tr: {
     eyebrow: 'Journal / çalışma notları',
     title: 'Kararların arkasındaki düşünceyi açık bırakmak.',
     intro: 'Mimarlık, ürün geliştirme ve çalışan sistemler üzerine uzun biçimli notlar; bitmiş işlerin yanında süreçleri, kısıtları ve öğrenilenleri de görünür kılar.',
+    journeyEyebrow: 'Öğrenme Yolculukları / A1 → C1',
+    journeyTitle: 'Almanca Yolculuğu (Kişisel Takip & Multimodal AI Kiti)',
+    journeyDesc: 'Almanya yüksek lisans hedefi için sıfırdan C1 müfredatı, Kanban görev takibi, aralıklı tekrar (SRS) ve sesli telaffuz koçu.',
+    journeyCta: 'Almanca Yolculuğuna Geç',
     archive: 'Yayınlanmış yazılar',
     empty: 'İlk yazı hazırlanıyor. Bu sırada laboratuvardaki aktif deneyleri inceleyebilirsiniz.',
     lab: 'Laboratuvara geç',
@@ -20,6 +25,10 @@ const copy = {
     eyebrow: 'Journal / working notes',
     title: 'Keeping the thinking behind decisions visible.',
     intro: 'Long-form notes on architecture, product development, and working systems—making processes, constraints, and lessons as visible as the finished work.',
+    journeyEyebrow: 'Learning Journeys / A1 → C1',
+    journeyTitle: 'German Journey (Personal Tracker & Multimodal AI Kit)',
+    journeyDesc: 'A1-to-C1 German curriculum for Master’s prep, Kanban tracker, spaced repetition (SRS), and multimodal speaking/pronunciation studio.',
+    journeyCta: 'Open German Journey',
     archive: 'Published writing',
     empty: 'The first entry is being prepared. Explore the active experiments in the Lab in the meantime.',
     lab: 'Open the Lab',
@@ -52,6 +61,19 @@ export default function JournalPage() {
 
       <section className="section field-notes" aria-labelledby="journal-archive-title">
         <div className="shell">
+          <article className="journal-learning-banner" aria-label={t.journeyTitle}>
+            <div>
+              <span className="journal-learning-banner__eyebrow">{t.journeyEyebrow}</span>
+              <h2>{t.journeyTitle}</h2>
+              <p>{t.journeyDesc}</p>
+            </div>
+            <Link href="/journal/almanca-yolculugu" className="learning-btn learning-btn--primary">
+              <Sparkles size={16} aria-hidden="true" />
+              <span>{t.journeyCta}</span>
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          </article>
+
           <header className="section-heading section-heading--split">
             <div><span className="eyebrow">01 / Archive</span><h2 id="journal-archive-title">{t.archive}</h2></div>
             <BookOpen aria-hidden="true" />

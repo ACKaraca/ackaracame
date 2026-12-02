@@ -15,6 +15,48 @@
         { "fieldPath": "status", "order": "ASCENDING" },
         { "fieldPath": "revision", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "learningItems",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "trackSlug", "order": "ASCENDING" },
+        { "fieldPath": "order", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "learningDocuments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "trackSlug", "order": "ASCENDING" },
+        { "fieldPath": "isPublic", "order": "ASCENDING" },
+        { "fieldPath": "updatedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "learningConversations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "trackSlug", "order": "ASCENDING" },
+        { "fieldPath": "isPublic", "order": "ASCENDING" },
+        { "fieldPath": "updatedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "learningVocab",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "trackSlug", "order": "ASCENDING" },
+        { "fieldPath": "level", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "learningSessions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "trackSlug", "order": "ASCENDING" },
+        { "fieldPath": "date", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": [

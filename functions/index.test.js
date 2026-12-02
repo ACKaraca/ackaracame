@@ -14,8 +14,12 @@ test('the production Functions module loads with valid endpoint options', async 
     'deletePromotedMedia',
     'dispatchAutomaticRebuilds',
     'getLatestSiteRebuildStatus',
+    'getPublicLearningTrack',
     'getPublishedPafta',
     'getSiteRebuildStatus',
+    'learningAiSpeech',
+    'learningAiStatus',
+    'learningAiTask',
     'promoteMedia',
     'requestSiteRebuild',
     'restrictUserCreation',
@@ -28,7 +32,7 @@ test('the production Functions module loads with valid endpoint options', async 
 test('every admin callable awaits the owner-policy-backed admin check', () => {
   const source = fs.readFileSync(new URL('./index.js', import.meta.url), 'utf8');
   const calls = source.match(/assertVerifiedAdmin\(request\)/gu) || [];
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 9);
   assert.equal((source.match(/await assertVerifiedAdmin\(request\)/gu) || []).length, calls.length);
   const start = source.indexOf('const assertVerifiedAdmin = async');
   assert(start >= 0);

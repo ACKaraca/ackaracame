@@ -17,6 +17,7 @@ const AboutPage = lazy(() => import('./pages/AboutPage'));
 const LabPage = lazy(() => import('./pages/LabPage'));
 const JournalPage = lazy(() => import('./pages/JournalPage'));
 const JournalEntryPage = lazy(() => import('./pages/JournalEntryPage'));
+const LearningJourneyPage = lazy(() => import('./pages/LearningJourneyPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
 const LegalPage = lazy(() => import('./pages/LegalPage'));
 const LegalDirectoryPage = lazy(() => import('./pages/LegalDirectoryPage'));
@@ -120,6 +121,8 @@ const PublicRoutes = () => {
       <Route path="/lab">{() => <ViewRoute page="lab"><LabPage /></ViewRoute>}</Route>
       <Route path="/lab/:slug">{() => <JournalEntryPage base="lab" />}</Route>
       <Route path="/journal">{() => <ViewRoute page="journal"><JournalPage /></ViewRoute>}</Route>
+      <Route path="/journal/almanca-yolculugu">{() => <LearningJourneyPage slug="almanca-yolculugu" />}</Route>
+      <Route path="/journal/yolculuk/:slug">{(params) => <LearningJourneyPage slug={params.slug} />}</Route>
       <Route path="/journal/:slug">{() => <JournalEntryPage base="journal" />}</Route>
       <Route path="/contact">{() => <ViewRoute page="contact"><ContactPage /></ViewRoute>}</Route>
       <Route path="/privacy">{() => <ViewRoute page="privacy"><LegalPage kind="privacy" /></ViewRoute>}</Route>

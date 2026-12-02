@@ -109,6 +109,24 @@ service firebase.storage {
         && validAdminFileName(fileName);
     }
 
+    match /admin-learning-audio/{uid}/{fileName} {
+      allow read: if isAdmin() && request.auth.uid == uid && validPathPart(uid);
+      allow create: if isAdmin()
+        && request.auth.uid == uid
+        && validPathPart(uid)
+        && fileName.matches('^[a-zA-Z0-9_-]{1,128}[.](wav|mp3|webm|m4a)$')
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType is string
+        && request.resource.contentType.matches('audio/(wav|mpeg|webm|mp4|x-m4a)');
+      allow update: if false;
+      allow delete: if isAdmin()
+        && request.auth.uid == uid
+        && validPathPart(uid)
+        && fileName.matches('^[a-zA-Z0-9_-]{1,128}[.](wav|mp3|webm|m4a)$');
+    }
+
     // New immutable media layout. Public reads follow only the active Hosting
     // deployment manifest; browser clients can never create, mutate, or delete
     // promoted objects. Deletion is mediated by the guarded Admin SDK callable.

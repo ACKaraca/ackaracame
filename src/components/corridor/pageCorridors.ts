@@ -109,7 +109,25 @@ export const pageCorridorEntries = (page: CorridorPage, { locale, settings, proj
     case 'lab':
     case 'journal': {
       const list = page === 'lab' ? lab : journal;
+      const learningStop = page === 'journal'
+        ? [note(
+            'almanca-yolculugu',
+            locale === 'tr' ? 'Almanca Yolculuğu (A1 → C1)' : 'German Journey (A1 → C1)',
+            locale === 'tr' ? 'Öğrenme Merkezi · Kanban & AI' : 'Learning Hub · Kanban & AI',
+            locale === 'tr'
+              ? 'Sıfırdan C1 Almanca müfredatı, görsel görev takibi ve sesli/yazılı multimodal AI eğitim kiti.'
+              : 'A1-to-C1 German syllabus, visual Kanban tracker, and multimodal AI training suite.',
+            {
+              palette: ['#5c74ff', '#45d0bf'],
+              cta: {
+                label: locale === 'tr' ? 'Almanca Yolculuğuna geç' : 'Open German Journey',
+                href: '/journal/almanca-yolculugu',
+              },
+            },
+          )]
+        : [];
       return [
+        ...learningStop,
         ...list.map((entry) => note(entry.slug, localize(entry.title, locale), entry.topics.slice(0, 3).join(' · '), localize(entry.excerpt, locale), {
           palette: entry.cover.palette, cta: { label: l.read, href: journalEntryPath(entry) },
         })),

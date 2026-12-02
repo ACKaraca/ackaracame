@@ -604,4 +604,89 @@ describe('Storage publication boundary', () => {
     await assertFails(adminStorage.ref('media/journal/public-entry/existing.png').delete());
     await assertFails(adminStorage.ref('media/site/main/existing.png').delete());
   });
+
+  test('learning hub collections and audio storage are strictly owner-only and schema-validated', async () => {
+    const validTrack = {
+      schemaVersion: 1,
+      slug: 'almanca-yolculugu',
+      title: 'Almanca Yolculuğu',
+      subtitle: 'Sıfırdan C1 Almanca',
+      targetLanguage: 'Deutsch',
+      nativeLanguage: 'Türkçe',
+      currentLevel: 'A1',
+      targetLevel: 'C1',
+      targetDate: '2027-03-31',
+      dailyGoalMinutes: 360,
+      aiProvider: 'gemini',
+      geminiModel: 'gemini-4-neon',
+      claudeModel: 'claude-sonnet-5-5',
+      hybridSpeakingMode: true,
+      explanationStyle: 'detailed-tr',
+      xp: 0,
+      streakDays: 0,
+      enabledSkills: ['reading', 'speaking'],
+      dailyBlocks: [],
+      isPublicOverview: true
+    };
+    const privateDoc = {
+      id: 'private-note-1',
+      trackSlug: 'almanca-yolculugu',
+      title: 'Özel Almanca Notum',
+      kind: 'note',
+      level: 'A1',
+      content: 'Sadece benim görebileceğim not.',
+      tags: ['a1'],
+      isPublic: false,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    };
+    const privateConv = {
+      id: 'private-conv-1',
+      trackSlug: 'almanca-yolculugu',
+      title: 'Telaffuz Denemesi',
+      mode: 'speaking-eval',
+      level: 'A1',
+      providerUsed: 'gemini-audio',
+      turns: [{ role: 'user', text: 'Guten Tag', timestamp: '2026-12-01T00:00:00.000Z' }],
+      isPublic: false,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    };
+
+    const adminDb = adminContext().firestore();
+    const anonDb = testEnv.unauthenticatedContext().firestore();
+    const verifiedDb = verifiedUserContext().firestore();
+
+    await assertSucceeds(adminDb.collection('learningTracks').doc('almanca-yolculugu').set(validTrack));
+    await assertSucceeds(adminDb.collection('learningDocuments').doc('private-note-1').set(privateDoc));
+    await assertSucceeds(adminDb.collection('learningConversations').doc('private-conv-1').set(privateConv));
+
+    // Unauthenticated & non-admin users cannot read or write any learning collection directly
+    await assertFails(anonDb.collection('learningTracks').doc('almanca-yolculugu').get());
+    await assertFails(anonDb.collection('learningDocuments').doc('private-note-1').get());
+    await assertFails(anonDb.collection('learningConversations').doc('private-conv-1').get());
+    await assertFails(verifiedDb.collection('learningDocuments').doc('private-note-1').get());
+    await assertFails(verifiedDb.collection('learningDocuments').doc('forged').set(privateDoc));
+
+    // Schema validation blocks malformed payloads even for admin
+    await assertFails(
+      adminDb.collection('learningTracks').doc('almanca-yolculugu').set({
+        ...validTrack,
+        aiProvider: 'invalid-provider'
+      })
+    );
+
+    // Learning audio storage is strictly owner-only
+    const adminStorage = adminContext().storage();
+    const anonStorage = testEnv.unauthenticatedContext().storage();
+    const wavBytes = new Uint8Array([0x52, 0x49, 0x46, 0x46]);
+    await assertSucceeds(
+      adminStorage.ref(`admin-learning-audio/${ADMIN_UID}/sample.wav`).put(wavBytes, {
+        contentType: 'audio/wav'
+      })
+    );
+    await assertFails(
+      anonStorage.ref(`admin-learning-audio/${ADMIN_UID}/sample.wav`).getMetadata()
+    );
+  });
 });
