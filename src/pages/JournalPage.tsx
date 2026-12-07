@@ -13,6 +13,7 @@ const copy = {
     archive: 'Yayınlanmış yazılar',
     empty: 'İlk yazı hazırlanıyor. Bu sırada laboratuvardaki aktif deneyleri inceleyebilirsiniz.',
     lab: 'Laboratuvara geç',
+    german: 'Almanca yolculuğu',
     journal: 'Journal',
     release: 'Sürüm notu',
   },
@@ -23,6 +24,7 @@ const copy = {
     archive: 'Published writing',
     empty: 'The first entry is being prepared. Explore the active experiments in the Lab in the meantime.',
     lab: 'Open the Lab',
+    german: 'German journey',
     journal: 'Journal',
     release: 'Release note',
   },
@@ -68,6 +70,7 @@ export default function JournalPage() {
               ))}
             </div>
           ) : <p className="field-notes__empty">{t.empty}</p>}
+          <Link className="lab-contact" href="/journal/almanca-yolculugu"><span>{t.german}</span><ArrowUpRight aria-hidden="true" /></Link>{' '}
           <Link className="lab-contact" href="/lab"><FlaskConical aria-hidden="true" /><span>{t.lab}</span><ArrowUpRight aria-hidden="true" /></Link>
         </div>
       </section>

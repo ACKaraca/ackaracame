@@ -1,0 +1,41 @@
+{
+  "id": "c1-u01",
+  "volume": 1,
+  "day": 1,
+  "title": "Hallo! Sich vorstellen",
+  "words": [
+    { "de": "Name", "article": "der", "plural": "die Namen", "ipa": "[ˈnaːmə]", "tr": "isim, ad", "example": "Mein Name ist Ahmet." },
+    { "de": "Stadt", "article": "die", "plural": "die Städte", "ipa": "[ʃtat]", "tr": "şehir", "example": "Die Stadt ist groß." },
+    { "de": "Land", "article": "das", "plural": "die Länder", "ipa": "[lant]", "tr": "ülke", "example": "Aus welchem Land kommst du?" },
+    { "de": "Sprache", "article": "die", "plural": "die Sprachen", "ipa": "[ˈʃpʁaːxə]", "tr": "dil", "example": "Welche Sprachen sprichst du?" },
+    { "de": "heißen", "article": null, "plural": "", "ipa": "[ˈhaɪ̯sn̩]", "tr": "adı … olmak", "example": "Ich heiße Ahmet." },
+    { "de": "kommen", "article": null, "plural": "", "ipa": "[ˈkɔmən]", "tr": "gelmek", "example": "Ich komme aus der Türkei." },
+    { "de": "wohnen", "article": null, "plural": "", "ipa": "[ˈvoːnən]", "tr": "oturmak, ikamet etmek", "example": "Ich wohne in Istanbul." },
+    { "de": "sprechen", "article": null, "plural": "", "ipa": "[ˈʃpʁɛçn̩]", "tr": "konuşmak", "example": "Ich spreche Türkisch und Englisch." },
+    { "de": "Guten Tag", "article": null, "plural": "", "ipa": "[ˌɡuːtn̩ ˈtaːk]", "tr": "iyi günler", "example": "Guten Tag, Frau Müller!" },
+    { "de": "Auf Wiedersehen", "article": null, "plural": "", "ipa": "[aʊ̯f ˈviːdɐˌzeːən]", "tr": "hoşça kalın", "example": "Auf Wiedersehen, bis morgen!" }
+  ],
+  "exercises": [
+    {
+      "code": "Ü1",
+      "prompt": "Ergänzen Sie das Verb in der richtigen Form: 1. Ich ___ Ahmet. (heißen) 2. Woher ___ du? (kommen) 3. Er ___ in Berlin. (wohnen) 4. Wir ___ Deutsch. (sprechen)",
+      "answer": "1. heiße 2. kommst 3. wohnt 4. sprechen"
+    },
+    {
+      "code": "Ü2",
+      "prompt": "Ergänzen Sie den Artikel: 1. ___ Name 2. ___ Stadt 3. ___ Land 4. ___ Sprache",
+      "answer": "1. der 2. die 3. das 4. die"
+    }
+  ],
+  "dictation": [
+    { "text": "Guten Tag, ich heiße Ahmet." },
+    { "text": "Ich komme aus der Türkei und wohne in Istanbul." },
+    { "text": "Ich spreche Türkisch, Englisch und ein bisschen Deutsch." }
+  ],
+  "speaking": [
+    { "task": "Stellen Sie sich vor: Name, Herkunft, Wohnort, Sprachen. Sprechen Sie etwa 30 Sekunden." }
+  ],
+  "writing": [
+    { "code": "S1", "task": "Schreiben Sie vier Sätze über sich: Wie heißen Sie? Woher kommen Sie? Wo wohnen Sie? Welche Sprachen sprechen Sie?" }
+  ]
+}

@@ -605,3 +605,41 @@ describe('Storage publication boundary', () => {
     await assertFails(adminStorage.ref('media/site/main/existing.png').delete());
   });
 });
+
+describe('German study data', () => {
+  const check = { id: 'k1', unitId: 'c1-u01', transcript: 'Ich bin Ahmet.', corrections: [], isPublic: false };
+
+  test('only the verified owner reads or writes, published flag included', async () => {
+    const admin = adminContext().firestore();
+    await assertSucceeds(admin.doc('learning/almanca/units/c1-u01').set({ id: 'c1-u01', title: 'Hallo' }));
+    await assertSucceeds(admin.doc('learning/almanca/checks/k1').set(check));
+    await assertSucceeds(admin.doc('learning/almanca/checks/k1').update({ isPublic: true }));
+    await assertSucceeds(admin.doc('learning/almanca/days/2026-12-08').set({ id: '2026-12-08', minutes: 90 }));
+    await assertSucceeds(admin.collection('learning/almanca/checks').get());
+
+    for (const db of [
+      testEnv.unauthenticatedContext().firestore(),
+      verifiedUserContext().firestore(),
+      adminWithoutMfaContext().firestore(),
+      wrongUidAdminContext().firestore()
+    ]) {
+      // A published check is still unreadable directly: visitors only get the callable's projection.
+      await assertFails(db.doc('learning/almanca/checks/k1').get());
+      await assertFails(db.collection('learning/almanca/checks').where('isPublic', '==', true).get());
+      await assertFails(db.doc('learning/almanca/units/c1-u01').get());
+      await assertFails(db.doc('learning/almanca/days/2026-12-08').get());
+      await assertFails(db.doc('learning/almanca/checks/k2').set({ ...check, id: 'k2' }));
+      await assertFails(db.doc('learning/almanca/days/2026-12-08').set({ id: '2026-12-08', minutes: 600 }));
+    }
+  });
+
+  test('owner writes are limited to the known collections and basic shape', async () => {
+    const admin = adminContext().firestore();
+    await assertFails(admin.doc('learning/almanca/other/x1').set({ id: 'x1' }));
+    await assertFails(admin.doc('learning/ispanyolca/units/c1-u01').set({ id: 'c1-u01' }));
+    await assertFails(admin.doc('learning/almanca/units/c1-u01').set({ id: 'c1-u02' }));
+    await assertFails(admin.doc('learning/almanca/checks/k1').set({ ...check, isPublic: 'yes' }));
+    await assertFails(admin.doc('learning/almanca/days/2026-12-08').set({ id: '2026-12-08', minutes: 2000 }));
+    await assertFails(admin.doc('learning/almanca/units/Bad_Id').set({ id: 'Bad_Id' }));
+  });
+});
