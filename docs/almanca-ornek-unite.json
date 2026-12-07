@@ -2,40 +2,83 @@
   "id": "c1-u01",
   "volume": 1,
   "day": 1,
-  "title": "Hallo! Sich vorstellen",
+  "title": "Hallo! Ich bin …",
   "words": [
-    { "de": "Name", "article": "der", "plural": "die Namen", "ipa": "[ˈnaːmə]", "tr": "isim, ad", "example": "Mein Name ist Ahmet." },
-    { "de": "Stadt", "article": "die", "plural": "die Städte", "ipa": "[ʃtat]", "tr": "şehir", "example": "Die Stadt ist groß." },
-    { "de": "Land", "article": "das", "plural": "die Länder", "ipa": "[lant]", "tr": "ülke", "example": "Aus welchem Land kommst du?" },
-    { "de": "Sprache", "article": "die", "plural": "die Sprachen", "ipa": "[ˈʃpʁaːxə]", "tr": "dil", "example": "Welche Sprachen sprichst du?" },
-    { "de": "heißen", "article": null, "plural": "", "ipa": "[ˈhaɪ̯sn̩]", "tr": "adı … olmak", "example": "Ich heiße Ahmet." },
-    { "de": "kommen", "article": null, "plural": "", "ipa": "[ˈkɔmən]", "tr": "gelmek", "example": "Ich komme aus der Türkei." },
-    { "de": "wohnen", "article": null, "plural": "", "ipa": "[ˈvoːnən]", "tr": "oturmak, ikamet etmek", "example": "Ich wohne in Istanbul." },
-    { "de": "sprechen", "article": null, "plural": "", "ipa": "[ˈʃpʁɛçn̩]", "tr": "konuşmak", "example": "Ich spreche Türkisch und Englisch." },
-    { "de": "Guten Tag", "article": null, "plural": "", "ipa": "[ˌɡuːtn̩ ˈtaːk]", "tr": "iyi günler", "example": "Guten Tag, Frau Müller!" },
-    { "de": "Auf Wiedersehen", "article": null, "plural": "", "ipa": "[aʊ̯f ˈviːdɐˌzeːən]", "tr": "hoşça kalın", "example": "Auf Wiedersehen, bis morgen!" }
+    { "de": "Hallo!", "article": null, "plural": "", "ipa": "[ˈhalo]", "tr": "Merhaba!", "example": "Hallo, ich bin Anna." },
+    { "de": "Stadt", "article": "die", "plural": "die Städte", "ipa": "[ʃtat]", "tr": "şehir", "example": "" },
+    { "de": "Name", "article": "der", "plural": "die Namen", "ipa": "[ˈnaːmə]", "tr": "isim, ad", "example": "" },
+    { "de": "Kind", "article": "das", "plural": "die Kinder", "ipa": "[kɪnt]", "tr": "çocuk", "example": "Das Kind ist klein." },
+    { "de": "heißen", "article": null, "plural": "", "ipa": "[ˈhaɪsən]", "tr": "adı … olmak", "example": "Wie heißt du?" },
+    { "de": "sein", "article": null, "plural": "", "ipa": "[zaɪn]", "tr": "olmak", "example": "Wir sind Freunde." },
+    { "de": "Lehrerin", "article": "die", "plural": "die Lehrerinnen", "ipa": "[ˈleːʁəʁɪn]", "tr": "öğretmen (kadın)", "example": "" },
+    { "de": "müde", "article": null, "plural": "", "ipa": "[ˈmyːdə]", "tr": "yorgun", "example": "Er ist nicht müde." },
+    { "de": "woher?", "article": null, "plural": "", "ipa": "[voˈheːɐ]", "tr": "nereden?", "example": "" },
+    { "de": "Auf Wiedersehen!", "article": null, "plural": "", "ipa": "[aʊf ˈviːdɐzeːən]", "tr": "Görüşmek üzere! (resmi)", "example": "" }
   ],
   "exercises": [
     {
-      "code": "Ü1",
-      "prompt": "Ergänzen Sie das Verb in der richtigen Form: 1. Ich ___ Ahmet. (heißen) 2. Woher ___ du? (kommen) 3. Er ___ in Berlin. (wohnen) 4. Wir ___ Deutsch. (sprechen)",
-      "answer": "1. heiße 2. kommst 3. wohnt 4. sprechen"
+      "code": "1·A",
+      "prompt": "sein fiilinin doğru biçimini yaz. 1 Ich ___ Emre. 2 Du ___ müde. 3 Anna ___ Studentin. 4 Wir ___ Freunde. 5 ___ ihr glücklich? 6 Herr Kaya, ___ Sie Lehrer? 7 Das Kind ___ klein. 8 Emre und Anna ___ in Aachen. 9 Wer ___ du? 10 Wo ___ Frau Weber? 11 Ich ___ nicht alt. 12 Ihr ___ sehr gut.",
+      "answer": "1 bin · 2 bist · 3 ist · 4 sind · 5 Seid · 6 sind · 7 ist · 8 sind · 9 bist · 10 ist · 11 bin · 12 seid"
     },
     {
-      "code": "Ü2",
-      "prompt": "Ergänzen Sie den Artikel: 1. ___ Name 2. ___ Stadt 3. ___ Land 4. ___ Sprache",
-      "answer": "1. der 2. die 3. das 4. die"
+      "code": "1·H",
+      "prompt": "Almancaya çevir. 1 Ben yorgunum. 2 Sen öğrenci misin? 3 O (kadın) öğretmen. 4 Biz mutluyuz. 5 Adınız ne? (resmi) 6 Türkiye'den geliyorum. 7 Nerede oturuyorsun? 8 Yorgun değilim. 9 Bu Emre. 10 Nasılsınız? (resmi)",
+      "answer": "1 Ich bin müde. · 2 Bist du Student? (kadınsa: Studentin) · 3 Sie ist Lehrerin. · 4 Wir sind glücklich. · 5 Wie heißen Sie? · 6 Ich komme aus der Türkei. · 7 Wo wohnst du? · 8 Ich bin nicht müde. · 9 Das ist Emre. · 10 Wie geht es Ihnen?"
     }
   ],
-  "dictation": [
-    { "text": "Guten Tag, ich heiße Ahmet." },
-    { "text": "Ich komme aus der Türkei und wohne in Istanbul." },
-    { "text": "Ich spreche Türkisch, Englisch und ein bisschen Deutsch." }
+  "audio": [
+    {
+      "code": "Ses 1.1",
+      "title": "Okuma kuralları tablosu",
+      "lines": [
+        "nein, klein, heißen",
+        "wie, sieben, vier",
+        "neu, heute, Freund",
+        "Frau, auch, aus",
+        "zwölf, müde, fünf",
+        "Türkisch, Entschuldigung",
+        "Student, Stadt",
+        "Tschüss, Deutsch",
+        "ich, nicht, glücklich",
+        "acht, auch, Nacht",
+        "zehn, zwei, Zahl",
+        "sie, sehr, sieben"
+      ]
+    },
+    {
+      "code": "Ses 1.2",
+      "title": "Sayılar 0–20",
+      "lines": [
+        "null, eins, zwei, drei, vier, fünf",
+        "sechs, sieben, acht, neun, zehn",
+        "elf, zwölf, dreizehn, vierzehn, fünfzehn",
+        "sechzehn, siebzehn, achtzehn, neunzehn, zwanzig"
+      ]
+    },
+    {
+      "code": "Ses 1.3",
+      "title": "Dikte",
+      "dictation": true,
+      "lines": [
+        "Hallo, ich bin Anna.",
+        "Wie heißt du?",
+        "Ich komme aus der Türkei.",
+        "Wir sind Freunde.",
+        "Guten Tag, Frau Weber!",
+        "Er ist nicht müde.",
+        "Ich wohne in Aachen.",
+        "Zwei, zwölf, zwanzig."
+      ]
+    }
   ],
   "speaking": [
-    { "task": "Stellen Sie sich vor: Name, Herkunft, Wohnort, Sprachen. Sprechen Sie etwa 30 Sekunden." }
+    { "task": "Sayılar: Telefon numaranı rakam rakam söyle. 0'dan 20'ye, sonra 20'den 0'a say." },
+    { "task": "Tanışma, samimi: A diyaloğunu ezberden oyna; Emre'nin yerine kendi bilgilerini koy." },
+    { "task": "Tanışma, resmi: B diyaloğunu ezberden oyna; iki rolü de sen konuş. du yerine Sie kullan." }
   ],
   "writing": [
-    { "code": "S1", "task": "Schreiben Sie vier Sätze über sich: Wie heißen Sie? Woher kommen Sie? Wo wohnen Sie? Welche Sprachen sprechen Sie?" }
+    { "code": "1·K", "task": "Stell dich vor. Kendini tanıt (6–8 cümle): selam ver, adın, nerelisin, nerede oturuyorsun, öğrenci misin, bugün nasılsın, vedalaş." },
+    { "code": "1·L", "task": "Bir arkadaşını ve bir hocanı tanıt (6–8 cümle). Das ist … ile başla. En az bir olumsuz cümle kur." }
   ]
 }

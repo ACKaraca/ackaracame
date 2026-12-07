@@ -45,7 +45,12 @@ export const unitSchema = z.object({
     example: z.string().trim().max(300).default(''),
   }).strict()).max(80).default([]),
   exercises: z.array(z.object({ code: line(20), prompt: line(4000), answer: line(8000) }).strict()).max(40).default([]),
-  dictation: z.array(z.object({ text: line(600) }).strict()).max(20).default([]),
+  audio: z.array(z.object({
+    code: line(20),
+    title: line(120),
+    lines: z.array(line(600)).min(1).max(60),
+    dictation: z.boolean().default(false),
+  }).strict()).max(12).default([]),
   speaking: z.array(z.object({ task: line(1500) }).strict()).max(10).default([]),
   writing: z.array(z.object({ code: line(20), task: line(4000) }).strict()).max(10).default([]),
 }).strict().superRefine((unit, context) => {
@@ -60,6 +65,7 @@ export const unitSchema = z.object({
   }
   const codes = [...unit.exercises, ...unit.writing].map((item) => item.code);
   if (new Set(codes).size !== codes.length) fail('exercises', 'Alıştırma ve yazma kodları ünite içinde benzersiz olmalı.');
+  if (new Set(unit.audio.map((item) => item.code)).size !== unit.audio.length) fail('audio', 'Ses kodları ünite içinde benzersiz olmalı.');
 });
 
 export type Unit = z.output<typeof unitSchema>;

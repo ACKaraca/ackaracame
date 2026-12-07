@@ -30,7 +30,10 @@ describe('unit files', () => {
     expect(issues({ id: 'c1-u08', day: 8 })).toEqual(['id']);
     expect(issues({ id: 'c2-u01' })).toEqual(['id']);
     expect(issues({ id: 'c1-u19', day: 22 })).toEqual(['day']);
-    expect(issues({ writing: [{ code: 'Ü1', task: 'x' }] })).toEqual(['exercises']);
+    expect(issues({ writing: [{ code: '1·A', task: 'x' }] })).toEqual(['exercises']);
+    const track = { code: 'Ses 1.1', title: 'x', lines: ['a'] };
+    expect(issues({ audio: [track, track] })).toEqual(['audio']);
+    expect(issues({ dictation: [{ text: 'a' }] })).toEqual(['']);
     expect(issues({ level: 'A1' })).toEqual(['']);
   });
 
@@ -40,6 +43,11 @@ describe('unit files', () => {
       id: 'c1-u01-w02', kind: 'word', front: 'şehir', back: 'die Stadt', meta: 'çoğul: die Städte  [ʃtat]', reps: 0,
     });
     expect(cards[4]?.back).toBe('heißen');
+  });
+
+  it('keeps the book audio labels and marks only the dictation track', () => {
+    const { audio } = unitSchema.parse(example);
+    expect(audio.map((track) => [track.code, track.dictation])).toEqual([['Ses 1.1', false], ['Ses 1.2', false], ['Ses 1.3', true]]);
   });
 });
 

@@ -43,9 +43,9 @@ const devLearningApi = (): Plugin => ({
           const input = validation.validatePhotoCheck(body);
           const apiKey = secret('ANTHROPIC_API_KEY');
           return reply(200, apiKey ? await ai.checkPhotos({ input, apiKey }) : {
-            transcript: '1. die Name 2. die Stadt 3. das Land 4. die Sprache',
-            corrections: [{ wrong: 'die Name', correct: 'der Name', category: 'artikel', note: '"Name" eril bir isimdir: der Name.' }],
-            summary: `${SAMPLE_NOTE} Üç artikel doğru; "Name" kelimesini artikeliyle tekrar et.`,
+            transcript: '1 bin · 2 bist · 3 ist · 4 sind · 5 Seid · 6 sind · 7 ist · 8 ist',
+            corrections: [{ wrong: 'Emre und Anna ist', correct: 'Emre und Anna sind', category: 'cekim', note: 'İki kişi çoğuldur: sie sind.' }],
+            summary: `${SAMPLE_NOTE} Tekil çekimler doğru; çoğul öznelerde "sind" kullanmayı tekrar et.`,
           });
         }
         if (request.url === '/speech') {

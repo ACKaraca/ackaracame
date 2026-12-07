@@ -171,29 +171,55 @@ export const PhotoCheck = ({ unit, checks, backend, put }: {
 
 const RATES = [0.75, 1, 1.25];
 
-export const Dictation = ({ unit, backend }: { unit: StoredUnit; backend: OwnerBackend }) => {
+export const Listening = ({ unit, backend }: { unit: StoredUnit; backend: OwnerBackend }) => {
+  const [trackIndex, setTrackIndex] = useState(0);
   const [index, setIndex] = useState(0);
   const [rate, setRate] = useState(1);
   const [typed, setTyped] = useState('');
   const [diff, setDiff] = useState<DiffToken[] | null>(null);
   const [playing, setPlaying] = useState(false);
-  const sentence = unit.dictation[index]?.text;
+  const track = unit.audio[trackIndex];
+  const sentence = track?.lines[index];
 
   useEffect(() => stopPlayback, []);
 
-  if (!sentence) return <p className="almanca-note">Bu ünitede dikte yok.</p>;
+  if (!track || !sentence) return <p className="almanca-note">Bu ünitede ses yok.</p>;
 
   const listen = async () => {
     setPlaying(true);
     await speak(sentence, backend.synthesize, rate).catch(() => undefined);
     setPlaying(false);
   };
-  const last = index === unit.dictation.length - 1;
+  const go = (next: number) => {
+    stopPlayback();
+    setDiff(null);
+    setTyped('');
+    setIndex(next);
+  };
+  const last = index === track.lines.length - 1;
   const mistakes = diff?.filter((token) => token.state !== 'ok').length ?? 0;
+  const nextButton = (
+    <button type="button" className="button button--primary almanca-main" onClick={() => go(last ? 0 : index + 1)}>
+      {last ? 'Baştan başla' : 'Sonraki'}
+    </button>
+  );
 
   return (
     <>
-      <p className="almanca-note">{index + 1} / {unit.dictation.length}</p>
+      {unit.audio.length > 1 ? (
+        <label className="almanca-field">Ses
+          <select
+            value={trackIndex}
+            onChange={(event) => {
+              setTrackIndex(Number(event.target.value));
+              go(0);
+            }}
+          >
+            {unit.audio.map((item, at) => <option key={item.code} value={at}>{item.code}, {item.title}</option>)}
+          </select>
+        </label>
+      ) : null}
+      <p className="almanca-note">{index + 1} / {track.lines.length}</p>
       <div className="almanca-player">
         <button type="button" className="button button--ghost" disabled={playing} onClick={() => { void listen(); }}>
           {playing ? 'Çalıyor…' : 'Dinle'}
@@ -202,14 +228,19 @@ export const Dictation = ({ unit, backend }: { unit: StoredUnit; backend: OwnerB
           <legend className="sr-only">Hız</legend>
           {RATES.map((value) => (
             <label key={value}>
-              <input type="radio" name="dictation-rate" className="sr-only" checked={rate === value} onChange={() => setRate(value)} />
+              <input type="radio" name="listening-rate" className="sr-only" checked={rate === value} onChange={() => setRate(value)} />
               {value}×
             </label>
           ))}
         </fieldset>
       </div>
 
-      {diff ? (
+      {!track.dictation ? (
+        <>
+          <p className="almanca-german" lang="de">{sentence}</p>
+          {nextButton}
+        </>
+      ) : diff ? (
         <>
           <p className="almanca-german almanca-diff" lang="de">
             {diff.map((token, at) => (
@@ -219,17 +250,7 @@ export const Dictation = ({ unit, backend }: { unit: StoredUnit; backend: OwnerB
             ))}
           </p>
           <p className="almanca-note">{mistakes ? `${mistakes} fark` : 'Tam doğru.'}</p>
-          <button
-            type="button"
-            className="button button--primary almanca-main"
-            onClick={() => {
-              setDiff(null);
-              setTyped('');
-              setIndex(last ? 0 : index + 1);
-            }}
-          >
-            {last ? 'Baştan başla' : 'Sonraki cümle'}
-          </button>
+          {nextButton}
         </>
       ) : (
         <>

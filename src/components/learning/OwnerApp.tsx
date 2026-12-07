@@ -9,7 +9,7 @@ import {
   type StoredUnit,
 } from '../../domain/learning';
 import type { OwnerBackend } from '../../lib/learning/backend';
-import { Dictation, Notebook, PhotoCheck, Review, Speaking } from './views';
+import { Listening, Notebook, PhotoCheck, Review, Speaking } from './views';
 
 const TIMER_KEY = 'almanca-timer';
 // shortcut: a forgotten timer is cut at five hours, raise if single sittings get longer.
@@ -148,7 +148,7 @@ export default function OwnerApp({ backend, onExit }: { backend: OwnerBackend; o
       <PhotoCheck key={unit.id} unit={unit} checks={data.checks} backend={backend} put={put} />
     ));
   }
-  if (unit && view === 'dikte') return sub('Dinle / dikte', <Dictation key={unit.id} unit={unit} backend={backend} />);
+  if (unit && view === 'dikte') return sub('Dinle / dikte', <Listening key={unit.id} unit={unit} backend={backend} />);
   if (unit && view === 'konus') return sub('Konuş', <Speaking key={unit.id} unit={unit} backend={backend} />);
 
   return (

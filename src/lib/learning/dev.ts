@@ -16,7 +16,7 @@ import {
 } from '../../domain/learning';
 import type { OwnerBackend } from './backend';
 
-const KEY = 'almanca-dev-store';
+const KEY = 'almanca-dev-store-v2';
 
 const seed = (): OwnerData => {
   const now = new Date().toISOString();
@@ -26,21 +26,21 @@ const seed = (): OwnerData => {
     id,
     unitId: unit.id,
     code,
-    prompt: code === 'S1' ? unit.writing[0]!.task : unit.exercises[1]!.prompt,
-    transcript: code === 'S1'
-      ? 'Ich heiße Ahmet. Ich komme aus die Türkei. Ich wohne in Istanbul. ich spreche Türkisch und Englisch.'
-      : '1. die Name 2. die Stadt 3. das Land 4. die Sprache',
-    corrections: code === 'S1'
+    prompt: code === '1·K' ? unit.writing[0]!.task : unit.exercises[0]!.prompt,
+    transcript: code === '1·K'
+      ? 'Hallo! Ich heiße Ahmet. Ich komme aus die Türkei. Ich wohne in Istanbul. ich bin Student. Tschüss!'
+      : '1 bin · 2 bist · 3 ist · 4 sind · 5 Seid · 6 sind · 7 ist · 8 ist · 9 bist · 10 ist · 11 bin · 12 seid',
+    corrections: code === '1·K'
       ? [
           { wrong: 'aus die Türkei', correct: 'aus der Türkei', category: 'edat', note: '"aus" her zaman Dativ ister: die Türkei → der Türkei.' },
-          { wrong: 'ich spreche', correct: 'Ich spreche', category: 'yazim', note: 'Cümle büyük harfle başlar.' },
+          { wrong: 'ich bin Student', correct: 'Ich bin Student', category: 'yazim', note: 'Cümle büyük harfle başlar.' },
         ]
-      : [{ wrong: 'die Name', correct: 'der Name', category: 'artikel', note: '"Name" eril bir isimdir: der Name.' }],
-    summary: 'Fiil çekimleri doğru. Artikelleri kelimeyle birlikte ezberle.',
+      : [{ wrong: 'Emre und Anna ist', correct: 'Emre und Anna sind', category: 'cekim', note: 'İki kişi çoğuldur: sie sind.' }],
+    summary: 'Tekil çekimler doğru. Çoğul öznelerde "sind" kullanmayı tekrar et.',
     isPublic,
     createdAt: now,
   });
-  const checks = [check('kdev1', 'S1', true), check('kdev2', 'Ü2', false)];
+  const checks = [check('kdev1', '1·K', true), check('kdev2', '1·A', false)];
   const records = checks.map(recordsForCheck);
   return {
     units: [{ ...unit, startedAt: now, completedAt: null }],

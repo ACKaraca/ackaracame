@@ -71,7 +71,7 @@ describe('localized static portfolio output', () => {
     const html = render('/journal/almanca-yolculugu');
     expect(html).toContain('Dil belgesine');
     expect(html).toContain('Cilt 4');
-    expect(html).not.toMatch(new RegExp(String.raw`d+ gün</em>`, 'u'));
+    expect(html).not.toMatch(/[0-9]+ gün<\/em>/u);
     expect(html).not.toContain('Çalışmayı başlat');
     expect(render('/en/journal/almanca-yolculugu')).toContain('language certificate');
   });
