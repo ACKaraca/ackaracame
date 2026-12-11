@@ -261,6 +261,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
   const [indexOpen, setIndexOpen] = useState(false);
+  const indexOpenRef = useRef(indexOpen);
   const [fallback, setFallback] = useState(false);
   const [look, setLook] = useState<-1 | 0 | 1>(0);
   const lookRef = useRef(look);
@@ -424,6 +425,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
         });
         sceneRef.current.setProgress(scrollProgress());
         sceneRef.current.look(lookRef.current);
+        sceneRef.current.setPaused(indexOpenRef.current);
       } catch {
         setFallback(true);
       }
@@ -461,6 +463,8 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('corridor-locked', focused !== null || indexOpen);
+    indexOpenRef.current = indexOpen;
+    sceneRef.current?.setPaused(indexOpen);
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (indexOpen) setIndexOpen(false);
