@@ -4,9 +4,9 @@ import { architecturePortfolio, architecturePortfolioCopy } from '../../lib/arch
 import { isAcceptingInquiries } from '../../lib/availability';
 import { COMPANY_REGISTER_URL, company } from '../../lib/company';
 import type { CorridorPage } from '../../lib/viewMode';
-import { aboutCopy, aboutPractice, aboutPrinciples } from '../../pages/AboutPage';
-import { contactCopy } from '../../pages/ContactPage';
-import { policies } from '../../pages/LegalPage';
+import { aboutCopy, aboutPractice, aboutPrinciples } from '../../data/aboutCopy';
+import { contactCopy } from '../../data/contactCopy';
+import { siteLegalPolicies } from '../../data/siteLegalPolicies';
 import { coverImage, galleryImage, projectCategory, type CorridorEntry } from './projectCorridor';
 
 const TEXT = 16 / 10;
@@ -130,7 +130,7 @@ export const pageCorridorEntries = (page: CorridorPage, { locale, settings, proj
     }
     case 'privacy':
     case 'terms': {
-      const policy = policies[page];
+      const policy = siteLegalPolicies[page];
       return [
         note('intro', localize(policy.title, locale), localize(policy.eyebrow, locale), localize(policy.intro, locale)),
         ...policy.sections.map((section, index) => note(
