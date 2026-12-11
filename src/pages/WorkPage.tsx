@@ -6,6 +6,7 @@ import { useAppPreferences, localize } from '../context/AppPreferences';
 import { useContent } from '../context/Content';
 import { ArchitecturePortfolioCard } from '../components/projects/ArchitecturePortfolioCard';
 import { ProjectCard } from '../components/projects/ProjectCard';
+import { LiveStatusRegion } from '../components/ui/LiveStatusRegion';
 import type { PortfolioProject } from '../domain/content';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { isAcceptingInquiries } from '../lib/availability';
@@ -104,7 +105,17 @@ export default function WorkPage() {
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t.search} type="search" />
           </label>
         </div>
-        <div className="work-result-count" aria-live="polite"><strong>{filtered.length}</strong> {t.result}</div>
+        <LiveStatusRegion className="work-result-count">
+          {filtered.length === 0 ? (
+            <>
+              <strong>0</strong> {t.result} — {t.empty}
+            </>
+          ) : (
+            <>
+              <strong>{filtered.length}</strong> {t.result}
+            </>
+          )}
+        </LiveStatusRegion>
 
         {filtered.length ? (
           <AnimatePresence mode="wait" initial={false}>

@@ -76,6 +76,7 @@ html[data-theme='dark'] {
   --signal: #45d0bf;
   --signal-soft: rgba(69, 208, 191, 0.13);
   --amber: #e8a33d;
+  --danger: #f27c68;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 16px 40px -16px rgba(0, 0, 0, 0.55);
@@ -1724,7 +1725,16 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
   background: transparent;
   color: inherit;
   font-size: 0.92rem;
-  outline: none;
+}
+
+.work-search input:focus {
+  outline: 2px solid transparent;
+}
+
+.work-search input:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  border-radius: 0.4rem;
 }
 
 .work-search input::placeholder {
@@ -3046,6 +3056,20 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
   color: var(--accent);
 }
 
+.contact-copy-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.contact-copy-status {
+  min-height: 1.2em;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--signal);
+}
+
 .contact-privacy {
   display: grid;
   gap: 0.6rem;
@@ -3114,26 +3138,91 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
   box-shadow: var(--shadow-md);
 }
 
+.form-error-summary {
+  margin-bottom: 1.25rem;
+  padding: 0.95rem 1.15rem;
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, transparent);
+  border-left: 4px solid var(--danger);
+  border-radius: 0 0.9rem 0.9rem 0;
+  background: color-mix(in srgb, var(--danger) 8%, var(--bg-raised));
+}
+
+.form-error-summary:focus {
+  outline: 2px solid transparent;
+}
+
+.form-error-summary:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+}
+
+.form-error-summary__title {
+  font-size: 0.92rem;
+  font-weight: 740;
+  letter-spacing: -0.01em;
+  color: var(--danger);
+}
+
+.form-error-summary__list {
+  margin-top: 0.55rem;
+  padding-left: 1.2rem;
+  list-style: disc;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--danger);
+}
+
+.form-error-summary__link {
+  color: var(--danger);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.form-error-summary__link:hover {
+  color: var(--ink);
+}
+
+.form-required-note {
+  margin-bottom: 1rem;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.2rem 1.1rem;
 }
 
-.form-grid label {
+.form-grid label:not(.form-field__label),
+.form-grid .form-field {
   display: grid;
   gap: 0.45rem;
+  align-content: start;
 }
 
 .form-grid__wide {
   grid-column: 1 / -1;
 }
 
-.form-grid span:not([aria-hidden]) {
+.form-grid span:not([aria-hidden]),
+.form-grid .form-field__label,
+.form-field__label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25rem;
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   color: var(--ink-soft);
+}
+
+.form-field__required {
+  color: var(--danger);
+  font-weight: 750;
 }
 
 .form-grid input,
@@ -3158,10 +3247,18 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
 .form-grid input:focus,
 .form-grid select:focus,
 .form-grid textarea:focus {
-  outline: none;
+  outline: 2px solid transparent;
   border-color: var(--accent);
   box-shadow: var(--glow);
   background: var(--bg-raised);
+}
+
+.form-grid input:focus-visible,
+.form-grid select:focus-visible,
+.form-grid textarea:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg-raised), var(--glow);
 }
 
 .form-grid input[aria-invalid='true'],
@@ -3169,7 +3266,8 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
   border-color: var(--danger);
 }
 
-.form-grid small[id$='-error'] {
+.form-grid small[id$='-error'],
+.form-field__error {
   color: var(--danger);
   font-size: 0.78rem;
 }
@@ -3255,6 +3353,35 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
   font-size: clamp(1.5rem, 3vw, 2.1rem);
   font-weight: 750;
   letter-spacing: -0.03em;
+}
+
+.contact-success h2:focus {
+  outline: 2px solid transparent;
+}
+
+.contact-success h2:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible,
+  .work-search input:focus-visible,
+  .form-grid input:focus-visible,
+  .form-grid select:focus-visible,
+  .form-grid textarea:focus-visible,
+  .consent-check input:focus-visible,
+  .form-error-summary:focus,
+  .contact-success h2:focus {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .form-error-summary {
+    border: 1px solid CanvasText;
+    border-left: 4px solid CanvasText;
+  }
 }
 
 .contact-success p {
