@@ -1206,10 +1206,14 @@ html[data-theme='dark'] .button--primary {
 /* Marquee strip */
 
 .marquee {
-  overflow: clip;
+  position: relative;
   padding-block: 1.15rem;
   border-block: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg-raised) 55%, transparent);
+}
+
+.marquee__viewport {
+  overflow: clip;
   mask-image: linear-gradient(90deg, transparent, black 8%, black 92%, transparent);
   -webkit-mask-image: linear-gradient(90deg, transparent, black 8%, black 92%, transparent);
 }
@@ -1222,8 +1226,26 @@ html[data-theme='dark'] .button--primary {
   animation: marquee-slide 32s linear infinite;
 }
 
-.marquee:hover .marquee__track {
+.marquee:hover .marquee__track,
+.marquee:focus-within .marquee__track,
+.marquee[data-paused='true'] .marquee__track {
   animation-play-state: paused;
+}
+
+.marquee[data-reduced-motion='true'] .marquee__viewport {
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
+.marquee[data-reduced-motion='true'] .marquee__viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.marquee[data-reduced-motion='true'] .marquee__track {
+  animation: none;
+  padding-inline: clamp(1.2rem, 3vw, 2.5rem);
 }
 
 .marquee__item {
@@ -1237,12 +1259,85 @@ html[data-theme='dark'] .button--primary {
   color: var(--ink-faint);
 }
 
+.marquee__item li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.6rem;
+}
+
 .marquee__item i {
   width: 6px;
   height: 6px;
   border-radius: 1px;
   background: var(--accent);
   rotate: 45deg;
+  flex-shrink: 0;
+}
+
+.marquee__control {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.marquee__control-inner {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.marquee__control-backdrop {
+  pointer-events: auto;
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  padding-left: 1.5rem;
+  background: linear-gradient(90deg, transparent 0%, var(--bg) 32%, var(--bg) 100%);
+}
+
+.marquee__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 2.125rem;
+  min-height: 2.125rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: border-color 200ms ease, background-color 200ms ease, color 200ms ease;
+}
+
+.marquee__toggle svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex-shrink: 0;
+}
+
+.marquee__toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.marquee__toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.marquee__toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 999px;
 }
 
 @keyframes marquee-slide {
@@ -1590,9 +1685,13 @@ html[data-theme='dark'] .button--primary {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .project-card__cover img {
+  html:not([data-motion='on']) .project-card__cover img {
     transition: none;
   }
+}
+
+html[data-motion='off'] .project-card__cover img {
+  transition: none;
 }
 
 .project-card__body {
@@ -1936,7 +2035,7 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .architecture-portfolio__sheet {
+  html:not([data-motion='off']) .architecture-portfolio__sheet {
     transition: transform 520ms var(--ease-out);
   }
 }
@@ -3866,57 +3965,71 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
    ------------------------------------------------------------ */
 
 @media (prefers-reduced-motion: reduce) {
-  html {
+  html:not([data-motion='on']) {
     scroll-behavior: auto;
   }
 
-  *,
-  *::before,
-  *::after {
+  html:not([data-motion='on']) *,
+  html:not([data-motion='on']) *::before,
+  html:not([data-motion='on']) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 
-  .marquee__track {
+  html:not([data-motion='on']) .marquee__track,
+  html:not([data-motion='on']) .availability i,
+  html:not([data-motion='on']) .mobile-nav__status i,
+  html:not([data-motion='on']) .home-hero__scroll svg {
     animation: none;
   }
 
-  .home-hero h1 > span > span,
-  .mobile-nav nav > a,
-  .reveal--hidden {
+  html:not([data-motion='on']) .marquee__item--clone {
+    display: none;
+  }
+
+  html:not([data-motion='on']) .home-hero h1 > span > span,
+  html:not([data-motion='on']) .mobile-nav nav > a,
+  html:not([data-motion='on']) .reveal--hidden {
     transform: none;
     opacity: 1;
   }
 
-  .project-card {
+  html:not([data-motion='on']) .project-card {
     transform: none;
   }
 }
 
-:root[data-motion='off'] {
+html[data-motion='off'] {
   scroll-behavior: auto;
 }
 
-:root[data-motion='off'] *,
-:root[data-motion='off'] *::before,
-:root[data-motion='off'] *::after {
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
 
-:root[data-motion='off'] .marquee__track {
+html[data-motion='off'] .marquee__track,
+html[data-motion='off'] .availability i,
+html[data-motion='off'] .mobile-nav__status i,
+html[data-motion='off'] .home-hero__scroll svg {
   animation: none;
 }
 
-:root[data-motion='off'] .home-hero h1 > span > span,
-:root[data-motion='off'] .mobile-nav nav > a,
-:root[data-motion='off'] .reveal--hidden {
+html[data-motion='off'] .marquee__item--clone {
+  display: none;
+}
+
+html[data-motion='off'] .home-hero h1 > span > span,
+html[data-motion='off'] .mobile-nav nav > a,
+html[data-motion='off'] .reveal--hidden {
   transform: none;
   opacity: 1;
 }
 
-:root[data-motion='off'] .project-card__link {
+html[data-motion='off'] .project-card {
   transform: none;
 }

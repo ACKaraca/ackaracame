@@ -272,7 +272,8 @@ function usePresence<T extends { key: string }>(value: T | null, exitMs: number)
 /** The corridor home, or (with `page`) the corridor presentation of a sub-page. */
 export default function HomePage({ page }: { page?: CorridorPage }) {
   const { settings, projects, journal, lab } = useContent();
-  const { locale, resolvedTheme, setTheme } = useAppPreferences();
+  const { locale, resolvedTheme, setTheme, motionEnabled } = useAppPreferences();
+  const motionEnabledRef = useRef(motionEnabled);
   const [, navigate] = useLocation();
   const t = copy[locale];
   const acceptingInquiries = isAcceptingInquiries(settings.availability);
@@ -488,7 +489,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
           pill,
           items: mainEntries.map((entry) => sceneItem(entry, true)),
           dark: document.documentElement.dataset.theme !== 'light',
-          reducedMotion: document.documentElement.dataset.motion === 'off',
+          reducedMotion: !motionEnabledRef.current,
           onHover: setHovered,
           onSelect: (index) => handlersRef.current.select(index),
           onActivate: (index) => handlersRef.current.activate(index),
@@ -516,6 +517,10 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   }, [mainEntries, menus, navigate]);
 
   useEffect(() => { sceneRef.current?.setTheme(resolvedTheme === 'dark'); }, [resolvedTheme]);
+  useEffect(() => {
+    motionEnabledRef.current = motionEnabled;
+    sceneRef.current?.setReducedMotion(!motionEnabled);
+  }, [motionEnabled]);
   useEffect(() => {
     lookRef.current = look;
     sceneRef.current?.look(look);

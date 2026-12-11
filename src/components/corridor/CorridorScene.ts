@@ -60,6 +60,7 @@ export interface CorridorScene {
   setTheme: (dark: boolean) => void;
   /** Suspend or resume the render loop (e.g. while a full-screen overlay covers the stage). */
   setPaused: (paused: boolean) => void;
+  setReducedMotion: (reduced: boolean) => void;
   dispose: () => void;
 }
 
@@ -130,7 +131,8 @@ const CAM_QUAT_EPS = 1e-6;
 const STATE_EPS = 0.001;
 
 export const createCorridorScene = (options: CorridorSceneOptions): CorridorScene => {
-  const { container, pill, reducedMotion } = options;
+  const { container, pill } = options;
+  let reducedMotion = options.reducedMotion;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -870,6 +872,10 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
       paused = nextPaused;
       if (paused) cancelFrame();
       else wake();
+    },
+    setReducedMotion: (reduced) => {
+      reducedMotion = reduced;
+      wake();
     },
     dispose: () => {
       disposed = true;
