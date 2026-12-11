@@ -81,3 +81,11 @@ export const titleScale = (title: string) => {
   if (length > 16) return 0.72;
   return 1;
 };
+
+/** Whether a panel at `panelDistance` is within the camera's texture-loading window. */
+export const isWithinTextureLoadRange = (
+  panelDistance: number,
+  cameraDistance: number,
+  loadAhead: number,
+  loadBehind: number,
+): boolean => panelDistance >= cameraDistance - loadBehind && panelDistance <= cameraDistance + loadAhead;

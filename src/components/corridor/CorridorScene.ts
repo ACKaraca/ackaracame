@@ -3,7 +3,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { CAMERA_START, DENSE_SPACING, SPACING, corridorLayout, easeInOutCubic, flightSeconds, type CorridorLayout, type Placement, type Surface } from './corridorLayout';
+import {
+  CAMERA_START, DENSE_SPACING, SPACING, corridorLayout, easeInOutCubic, flightSeconds, isWithinTextureLoadRange,
+  type CorridorLayout, type Placement, type Surface,
+} from './corridorLayout';
 import {
   CELL, HALF_HEIGHT, HALF_WIDTH, branchCurve, buildShell, frameAt, mainCurve, panelTexture, placement, sharedHaloTexture,
   type Hole, type PanelArt,
@@ -59,6 +62,8 @@ export interface CorridorScene {
 }
 
 const FOV = 62;
+const FOG_FAR = 78;
+const TEXTURE_LOAD_BEHIND = 24;
 const PORTRAIT_HFOV = 64;
 const PORTRAIT_MAX_FOV = 92;
 // Portrait glance: strongest when a wall panel is this far ahead, fading out over the range.
@@ -70,6 +75,8 @@ const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
 interface Pose { position: THREE.Vector3; quaternion: THREE.Quaternion }
 
+type TextureState = 'idle' | 'loading' | 'loaded' | 'error';
+
 interface Panel {
   index: number;
   mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -77,6 +84,9 @@ interface Panel {
   base: Float32Array;
   width: number;
   height: number;
+  distance: number;
+  image: string | undefined;
+  textureState: TextureState;
   home: THREE.Vector3;
   normal: THREE.Vector3;
   up: THREE.Vector3;
@@ -97,6 +107,7 @@ interface Corridor {
   progress: number;
   target: number;
   flight: { from: number; to: number; start: number; duration: number } | null;
+  disposed: boolean;
 }
 
 const themeColors = (dark: boolean) => ({
@@ -124,15 +135,58 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 160);
   let colors = themeColors(options.dark);
   scene.background = colors.background;
-  scene.fog = new THREE.Fog(colors.background, 14, 78);
+  scene.fog = new THREE.Fog(colors.background, 14, FOG_FAR);
 
   const lineMaterial = new THREE.LineBasicMaterial({ color: colors.line, transparent: true, opacity: colors.lineOpacity });
   // Inward-facing opaque shell: hides the outside from within, and turns see-through when a
   // focused shot sits outside the corridor. The offset keeps it behind the grid lines.
   const wallMaterial = new THREE.MeshBasicMaterial({ color: colors.wall, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   const loader = new THREE.TextureLoader();
+  let sceneDisposed = false;
   const disposables = new Set<{ dispose: () => void }>();
   const own = <T extends { dispose: () => void }>(value: T) => { disposables.add(value); return value; };
+
+  const distanceForProgress = (corridor: Corridor, progress: number) =>
+    CAMERA_START + progress * (corridor.layout.cameraEnd - CAMERA_START);
+  const walkDistance = (corridor: Corridor) => distanceForProgress(corridor, corridor.progress);
+
+  const ensurePanelTexture = (corridor: Corridor, panel: Panel) => {
+    if (sceneDisposed || corridor.disposed || !panel.image || panel.textureState !== 'idle') return;
+    panel.textureState = 'loading';
+    loader.load(
+      panel.image,
+      (texture) => {
+        if (sceneDisposed || corridor.disposed) {
+          texture.dispose();
+          return;
+        }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = 8;
+        const previousMap = panel.mesh.material.map;
+        if (previousMap) {
+          previousMap.dispose();
+          disposables.delete(previousMap);
+        }
+        panel.mesh.material.map = own(texture);
+        panel.mesh.material.needsUpdate = true;
+        panel.textureState = 'loaded';
+      },
+      undefined,
+      () => {
+        if (sceneDisposed || corridor.disposed) return;
+        panel.textureState = 'error';
+      },
+    );
+  };
+
+  const loadVisibleTextures = (corridor: Corridor, cameraDistance: number) => {
+    if (sceneDisposed || corridor.disposed) return;
+    for (const panel of corridor.panels) {
+      if (panel.image && panel.textureState === 'idle' && isWithinTextureLoadRange(panel.distance, cameraDistance, FOG_FAR, TEXTURE_LOAD_BEHIND)) {
+        ensurePanelTexture(corridor, panel);
+      }
+    }
+  };
 
   const makePanel = (art: PanelArt, image: string | undefined, surface: Surface, distance: number, curve: THREE.Curve<THREE.Vector3>, index: number) => {
     const onWall = surface === 'left' || surface === 'right';
@@ -144,15 +198,6 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
     const geometry = own(new THREE.PlaneGeometry(width, height, 32, 1));
     const material = own(new THREE.MeshBasicMaterial({ map: own(panelTexture(art)), side: THREE.DoubleSide }));
     material.color.setScalar(REST_TONE);
-    if (image) {
-      loader.load(image, (texture) => {
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = 8;
-        material.map?.dispose();
-        material.map = own(texture);
-        material.needsUpdate = true;
-      });
-    }
     const mesh = new THREE.Mesh(geometry, material);
     const right = new THREE.Vector3().crossVectors(place.up, place.normal).normalize();
     const rotation = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, place.up, place.normal));
@@ -167,6 +212,7 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
     halo.position.copy(place.center).addScaledVector(place.normal, -0.12);
     const panel: Panel = {
       index, mesh, halo, base: Float32Array.from(geometry.getAttribute('position').array), width, height,
+      distance, image, textureState: 'idle',
       home: place.center.clone(), normal: place.normal, up: place.up, right, bend: 0, glow: 0, slide: 0, slideTarget: 0,
     };
     return panel;
@@ -212,7 +258,7 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
     scene.add(group);
     return {
       curve, layout, group, panels: [...panels, ...extras], pickables: [...panels, ...extras].map((panel) => panel.mesh), doors,
-      progress: 0, target: 0, flight: null,
+      progress: 0, target: 0, flight: null, disposed: false,
     };
   };
 
@@ -220,6 +266,7 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
   const tightOf = (items: CorridorSceneItem[]) => (index: number) => items[index]?.tight ?? false;
   const mainLayout = corridorLayout(options.items.length, placementOf(options.items), options.spacing ?? SPACING, tightOf(options.items));
   const main = buildCorridor(mainCurve(mainLayout.tunnelLength + 16), mainLayout, options.items);
+  loadVisibleTextures(main, walkDistance(main));
   let branch: { corridor: Corridor; parent: number } | null = null;
   let active = main;
 
@@ -273,8 +320,6 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
   resize();
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
-
-  const walkDistance = (corridor: Corridor) => CAMERA_START + corridor.progress * (corridor.layout.cameraEnd - CAMERA_START);
 
   /**
    * Narrow screens cannot see both walls at once, so the gaze turns toward the wall panel coming
@@ -433,6 +478,7 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
     } else {
       active.progress += (active.target - active.progress) * follow(6);
     }
+    loadVisibleTextures(active, walkDistance(active));
     parallax.lerp(pointerInside ? pointer : rest, follow(3));
     lookAt.value += (lookAt.target - lookAt.value) * follow(reducedMotion ? 30 : 4);
     if (Math.abs(lookAt.value - lookAt.target) < 0.001) lookAt.value = lookAt.target;
@@ -506,6 +552,7 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
   frameId = requestAnimationFrame(tick);
 
   const disposeCorridor = (corridor: Corridor) => {
+    corridor.disposed = true;
     scene.remove(corridor.group);
     corridor.group.traverse((object) => {
       if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
@@ -534,14 +581,21 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
       const to = THREE.MathUtils.clamp(next, 0, 1);
       active.target = to;
       active.flight = { from: active.progress, to, start: performance.now(), duration: flightSeconds(active.progress, to) * 1000 };
+      loadVisibleTextures(active, distanceForProgress(active, to));
     },
     focus: (index) => {
       if (mode === 'transit' || (index === focused && mode === (index === null ? 'walk' : 'focus'))) return;
+      if (index !== null) {
+        const panel = active.panels[index];
+        if (panel) ensurePanelTexture(active, panel);
+      }
       startCameraFlight(index === null ? 1.1 : 1.4);
       focused = index;
       mode = index === null ? 'walk' : 'focus';
     },
     dive: (index) => {
+      const panel = active.panels[index];
+      if (panel) ensurePanelTexture(active, panel);
       startCameraFlight(1.1);
       mode = 'dive';
       diveTarget = index;
@@ -554,6 +608,7 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
       if (branch) disposeCorridor(branch.corridor);
       const layout = corridorLayout(items.length, placementOf(items), DENSE_SPACING, tightOf(items));
       const corridor = buildCorridor(branchCurve(door.start, door.direction, layout.tunnelLength + 16), layout, items);
+      loadVisibleTextures(corridor, walkDistance(corridor));
       branch = { corridor, parent: index };
       mode = 'transit';
       focused = null;
@@ -604,6 +659,9 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
       strips.forEach((strip) => strip.setTheme(dark));
     },
     dispose: () => {
+      sceneDisposed = true;
+      main.disposed = true;
+      if (branch) branch.corridor.disposed = true;
       strips.forEach((strip) => strip.dispose());
       cancelAnimationFrame(frameId);
       timers.forEach((id) => window.clearTimeout(id));
