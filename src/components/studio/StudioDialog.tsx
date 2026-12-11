@@ -2,9 +2,9 @@ import {
   useEffect,
   useId,
   useRef,
-  type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { useOverlayFocus } from '../../hooks/useOverlayFocus';
 
 interface StudioDialogProps {
   open: boolean;
@@ -16,15 +16,6 @@ interface StudioDialogProps {
   closeLabel?: string;
   danger?: boolean;
 }
-
-const focusableSelector = [
-  'button:not([disabled])',
-  'a[href]',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',');
 
 export const StudioDialog = ({
   open,
@@ -42,46 +33,21 @@ export const StudioDialog = ({
 
   useEffect(() => {
     if (!open) return undefined;
-    const previousFocus = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
-    window.requestAnimationFrame(() => {
-      panelRef.current?.querySelector<HTMLElement>(focusableSelector)?.focus();
-    });
-
     return () => {
       document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
     };
   }, [open]);
 
+  useOverlayFocus({
+    open,
+    containerRef: panelRef,
+    onDismiss: onClose,
+    isolateSiblings: true,
+  });
+
   if (!open) return null;
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onClose();
-      return;
-    }
-    if (event.key !== 'Tab' || !panelRef.current) return;
-
-    const focusable = Array.from(
-      panelRef.current.querySelectorAll<HTMLElement>(focusableSelector),
-    );
-    if (focusable.length === 0) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (!first || !last) return;
-
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
 
   return (
     <div
@@ -97,7 +63,6 @@ export const StudioDialog = ({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        onKeyDown={handleKeyDown}
       >
         <div className="studio-dialog__header">
           <div>

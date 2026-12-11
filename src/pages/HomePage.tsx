@@ -12,6 +12,7 @@ import {
   NOTE_PALETTES, PAGE_PALETTES, companyEntry, corridorPageTitle, pageCorridorEntries,
 } from '../components/corridor/pageCorridors';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { useOverlayFocus } from '../hooks/useOverlayFocus';
 import { availabilityLabel, isAcceptingInquiries } from '../lib/availability';
 import { COMPANY_REGISTER_URL, company } from '../lib/company';
 import { setViewMode, type CorridorPage } from '../lib/viewMode';
@@ -168,9 +169,9 @@ const KineticTitle = ({ id, title }: { id: string; title: string }) => {
   return (
     // Not popLayout: it injects a <style> tag that the CSP blocks; the CSS stacks old and new titles instead.
     <AnimatePresence initial={false}>
-      <motion.span key={id} className="corridor-title__word" aria-label={title} style={{ '--title-scale': titleScale(title) } as React.CSSProperties}>
+      <motion.span key={id} className="corridor-title__word" aria-hidden="true" style={{ '--title-scale': titleScale(title) } as React.CSSProperties}>
         {title.split(' ').map((word, wordIndex) => (
-          <span className="corridor-title__group" key={`${word}-${wordIndex}`} aria-hidden="true">
+          <span className="corridor-title__group" key={`${word}-${wordIndex}`}>
             {[...word].map((character) => {
               const order = letter++;
               return (
@@ -253,9 +254,24 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<CorridorScene | null>(null);
+  const indexButtonRef = useRef<HTMLButtonElement>(null);
+  const indexDialogRef = useRef<HTMLDivElement>(null);
+  const detailRef = useRef<HTMLElement | null>(null);
+  const titleButtonRef = useRef<HTMLButtonElement>(null);
+  const suppressIndexRestoreRef = useRef(false);
   const mainScrollRef = useRef(0);
   const restoreScrollRef = useRef<number | null>(null);
   const transitioningRef = useRef(false);
+
+  const bindDetailRef = useCallback((node: HTMLElement | null) => {
+    if (!node) return;
+    detailRef.current = node;
+    return () => {
+      if (detailRef.current === node) {
+        detailRef.current = null;
+      }
+    };
+  }, []);
   const [active, setActive] = useState(0);
   const [atStart, setAtStart] = useState(true);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -386,6 +402,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
 
   /** Index links: walk to the piece first, then open it. */
   const travelAndSelect = (index: number) => {
+    if (indexOpen) suppressIndexRestoreRef.current = true;
     setIndexOpen(false);
     const duration = travelTo(index);
     window.setTimeout(() => handlersRef.current.select(index), duration);
@@ -457,25 +474,47 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
     };
   }, [stops]);
 
-  // Freeze the walk while a piece is open, and let Escape back out one level at a time.
+  const current = entries[active];
+  const focusedEntry = focused === null ? null : entries[focused] ?? null;
+  const detailOpen = Boolean(focusedEntry);
+  const indexDialogOpen = indexOpen && !fallback;
+  const overlayOpen = detailOpen || indexDialogOpen;
+
+  useEffect(() => {
+    if (indexDialogOpen) suppressIndexRestoreRef.current = false;
+  }, [indexDialogOpen]);
+
+  useOverlayFocus({
+    open: detailOpen,
+    containerRef: detailRef,
+    onDismiss: closeFocus,
+    fallbackFocusRef: titleButtonRef,
+    focusKey: focusedEntry ? `${branch ? 'b' : 'm'}-${focusedEntry.id}` : null,
+  });
+
+  useOverlayFocus({
+    open: indexDialogOpen,
+    containerRef: indexDialogRef,
+    extraFocusRefs: [indexButtonRef],
+    onDismiss: () => setIndexOpen(false),
+    fallbackFocusRef: indexButtonRef,
+    restoreFocus: () => !suppressIndexRestoreRef.current,
+  });
+
+  // Freeze the walk while an overlay is open, and let Escape exit a project branch when no overlay is open.
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle('corridor-locked', focused !== null || indexOpen);
+    root.classList.toggle('corridor-locked', detailOpen || indexOpen);
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (indexOpen) setIndexOpen(false);
-      else if (focused !== null) closeFocus();
-      else if (branch) exitProject();
+      if (!detailOpen && !indexDialogOpen && branch) exitProject();
     };
     window.addEventListener('keydown', onKey);
     return () => {
       root.classList.remove('corridor-locked');
       window.removeEventListener('keydown', onKey);
     };
-  }, [focused, indexOpen, branch, closeFocus, exitProject]);
-
-  const current = entries[active];
-  const focusedEntry = focused === null ? null : entries[focused] ?? null;
+  }, [detailOpen, indexOpen, indexDialogOpen, branch, exitProject]);
   const nextIndex = focused === null ? null : (() => {
     for (let step = 1; step < entries.length; step += 1) {
       const candidate = (focused + step) % entries.length;
@@ -513,7 +552,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
       >
         <h1 className="sr-only">{t.heading}</h1>
         {/* Keyboard and screen-reader copy of the 3D corner menus; shown when focused. */}
-        <nav className="corridor-a11y-nav" aria-label={t.cornerMenus}>
+        <nav className="corridor-a11y-nav" aria-label={t.cornerMenus} inert={overlayOpen}>
           {[...menus.header, ...menus.footer].map((item) => (
             item.href.startsWith('/')
               ? <Link key={item.href} href={item.href}>{item.label}</Link>
@@ -532,10 +571,11 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
         </div>
         <div className="corridor__track" style={{ height: `${entries.length * (spacing === SPACING ? 70 : 45) + 120}vh` }} aria-hidden="true" />
 
-        <header className="corridor-hud corridor-hud--top">
+        <header className="corridor-hud corridor-hud--top" inert={detailOpen}>
           <Link
             href="/"
             className="corridor-brand"
+            inert={overlayOpen}
             onClick={(event) => {
               if (!branch) return;
               event.preventDefault();
@@ -547,21 +587,21 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
           </Link>
           <nav className="corridor-hud__actions" aria-label={locale === 'tr' ? 'Ana navigasyon' : 'Primary navigation'}>
             {branch ? (
-              <button type="button" className="corridor-chip" onClick={exitProject}><ArrowLeft aria-hidden="true" />{t.back}</button>
+              <button type="button" className="corridor-chip" onClick={exitProject} inert={overlayOpen}><ArrowLeft aria-hidden="true" />{t.back}</button>
             ) : null}
-            <button type="button" className="corridor-chip corridor-chip--round" onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')} aria-label={t.theme}>
+            <button type="button" className="corridor-chip corridor-chip--round" onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')} aria-label={t.theme} inert={overlayOpen}>
               {resolvedTheme === 'dark' ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
             </button>
             {!branch ? (
-              <button type="button" className="corridor-chip corridor-chip--round" onClick={() => setLocale(locale === 'tr' ? 'en' : 'tr')} aria-label={t.locale}>
+              <button type="button" className="corridor-chip corridor-chip--round" onClick={() => setLocale(locale === 'tr' ? 'en' : 'tr')} aria-label={t.locale} inert={overlayOpen}>
                 {locale === 'tr' ? 'EN' : 'TR'}
               </button>
             ) : null}
-            <button type="button" className="corridor-chip" onClick={() => setIndexOpen((open) => !open)} aria-expanded={indexOpen || fallback} aria-controls="corridor-index">
+            <button ref={indexButtonRef} type="button" className="corridor-chip" onClick={() => setIndexOpen((open) => !open)} aria-expanded={indexOpen || fallback} aria-controls="corridor-index">
               {t.index}<sup>{entries.length}</sup>
             </button>
-            <Link href="/contact" className="corridor-chip corridor-chip--contact">{t.contact}</Link>
-            <Link href="/classic" className="corridor-chip corridor-chip--solid">
+            <Link href="/contact" className="corridor-chip corridor-chip--contact" inert={overlayOpen}>{t.contact}</Link>
+            <Link href="/classic" className="corridor-chip corridor-chip--solid" inert={overlayOpen}>
               <span className="corridor-chip__label-full">{t.classic}</span>
               <span className="corridor-chip__label-short">{t.classicShort}</span>
               <ArrowUpRight aria-hidden="true" />
@@ -570,7 +610,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
         </header>
 
         {!fallback && !branch ? (
-          <section className="corridor-hud corridor-intro" aria-hidden={!showIntro}>
+          <section className="corridor-hud corridor-intro" aria-hidden={!showIntro || overlayOpen} inert={!showIntro || overlayOpen}>
             <p className="corridor-intro__status"><i aria-hidden="true" />{availabilityLabel(settings.availability, locale)}</p>
             <p className="corridor-meta">{t.kicker}</p>
             <p className="corridor-intro__headline">
@@ -578,8 +618,8 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
             </p>
             <p className="corridor-intro__body">{t.intro}</p>
             <div className="corridor-intro__actions">
-              <button type="button" className="corridor-cta" onClick={() => travelAndSelect(Math.max(0, entries.findIndex((entry) => entry.id === 'work')))} tabIndex={showIntro ? 0 : -1}>{t.exploreWork}<ArrowDown aria-hidden="true" /></button>
-              <Link href={acceptingInquiries ? '/contact' : '/about'} className="corridor-next" tabIndex={showIntro ? 0 : -1}>
+              <button type="button" className="corridor-cta" onClick={() => travelAndSelect(Math.max(0, entries.findIndex((entry) => entry.id === 'work')))}>{t.exploreWork}<ArrowDown aria-hidden="true" /></button>
+              <Link href={acceptingInquiries ? '/contact' : '/about'} className="corridor-next">
                 {acceptingInquiries ? t.getInTouch : t.readProfile}<ArrowUpRight aria-hidden="true" />
               </Link>
             </div>
@@ -592,18 +632,19 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
         ) : null}
 
         {current && !fallback ? (
-          <section className="corridor-hud corridor-hud--info" aria-live="polite" aria-hidden={showIntro}>
+          <section className="corridor-hud corridor-hud--info" aria-hidden={showIntro || overlayOpen} inert={showIntro || overlayOpen}>
             {/* Phones: each button sits on the opposite side of the wall it turns to, so the thumb never hides it. */}
             <div className="corridor-look">
-              <button type="button" onClick={() => setLook((side) => (side === 1 ? 0 : 1))} aria-pressed={look === 1} aria-label={t.lookRight} tabIndex={showIntro ? -1 : 0}>
+              <button type="button" onClick={() => setLook((side) => (side === 1 ? 0 : 1))} aria-pressed={look === 1} aria-label={t.lookRight}>
                 <ArrowRight aria-hidden="true" />
               </button>
-              <button type="button" onClick={() => setLook((side) => (side === -1 ? 0 : -1))} aria-pressed={look === -1} aria-label={t.lookLeft} tabIndex={showIntro ? -1 : 0}>
+              <button type="button" onClick={() => setLook((side) => (side === -1 ? 0 : -1))} aria-pressed={look === -1} aria-label={t.lookLeft}>
                 <ArrowLeft aria-hidden="true" />
               </button>
             </div>
             <p className="corridor-count">{pad(active + 1)} / {pad(entries.length)}</p>
-            <button type="button" className="corridor-title" onClick={() => select(active)} tabIndex={showIntro ? -1 : 0}>
+            <button ref={titleButtonRef} type="button" className="corridor-title" onClick={() => select(active)}>
+              <span className="sr-only">{current.title}</span>
               <KineticTitle id={`${branch ? 'b' : 'm'}-${current.id}`} title={current.title} />
             </button>
             <p className="corridor-meta"><i style={{ background: current.palette[0] }} aria-hidden="true" />{current.meta}</p>
@@ -612,7 +653,15 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
         ) : null}
 
         {!fallback ? (
-          <nav className="corridor-hud corridor-scrubber" aria-label={t.allItems}>
+          <div className="sr-only" role="status" aria-atomic="true">
+            {current && !showIntro && !overlayOpen
+              ? `${pad(active + 1)} / ${pad(entries.length)} — ${current.title}${current.meta ? ` (${current.meta})` : ''}`
+              : ''}
+          </div>
+        ) : null}
+
+        {!fallback ? (
+          <nav className="corridor-hud corridor-scrubber" aria-label={t.allItems} inert={overlayOpen}>
             <ol>
               {entries.map((entry, index) => (
                 <li key={entry.id}>
@@ -625,49 +674,67 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
           </nav>
         ) : null}
 
-        <nav id="corridor-index" className="corridor-index" hidden={!indexOpen && !fallback} aria-label={t.allItems}>
-          <ol>
-            {entries.map((entry, index) => (
-              <li key={entry.id}>
-                <Link
-                  href={entry.href ?? entry.cta?.href ?? branchProject?.href ?? '/work'}
-                  onClick={(event) => {
-                    if (fallback && !entry.document) return;
-                    event.preventDefault();
-                    if (fallback) {
-                      window.location.assign(entry.href!);
-                      return;
-                    }
-                    travelAndSelect(index);
-                  }}
-                >
-                  <span className="corridor-index__num">{pad(index + 1)}</span>
-                  <span className="corridor-index__title">{entry.title}</span>
-                  <span className="corridor-index__meta">{entry.meta}</span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-          <div className="corridor-index__footer">
-            <Link href="/contact" className="corridor-chip" onClick={() => setIndexOpen(false)}>
-              {t.contact}<ArrowUpRight aria-hidden="true" />
-            </Link>
-          </div>
-        </nav>
+        <div
+          ref={indexDialogRef}
+          id="corridor-index"
+          className="corridor-index"
+          hidden={!indexOpen && !fallback}
+          role={indexDialogOpen ? 'dialog' : undefined}
+          aria-modal={indexDialogOpen ? 'true' : undefined}
+          aria-label={indexDialogOpen ? t.allItems : undefined}
+        >
+          <nav aria-label={t.allItems}>
+            <ol>
+              {entries.map((entry, index) => (
+                <li key={entry.id}>
+                  <Link
+                    href={entry.href ?? entry.cta?.href ?? branchProject?.href ?? '/work'}
+                    onClick={(event) => {
+                      if (fallback && !entry.document) return;
+                      event.preventDefault();
+                      if (fallback) {
+                        window.location.assign(entry.href!);
+                        return;
+                      }
+                      travelAndSelect(index);
+                    }}
+                  >
+                    <span className="corridor-index__num">{pad(index + 1)}</span>
+                    <span className="corridor-index__title">{entry.title}</span>
+                    <span className="corridor-index__meta">{entry.meta}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+            <div className="corridor-index__footer">
+              <Link
+                href="/contact"
+                className="corridor-chip"
+                onClick={() => {
+                  suppressIndexRestoreRef.current = true;
+                  setIndexOpen(false);
+                }}
+              >
+                {t.contact}<ArrowUpRight aria-hidden="true" />
+              </Link>
+            </div>
+          </nav>
+        </div>
 
         <AnimatePresence>
           {focusedEntry ? (
             <motion.aside
+              ref={bindDetailRef}
               key={`${branch ? 'b' : 'm'}-${focusedEntry.id}`}
               className={`corridor-detail${focusedEntry.kind === 'note' ? ' corridor-detail--text' : ''}`}
               role="dialog"
-              aria-modal="false"
+              aria-modal="true"
               aria-labelledby="corridor-detail-title"
               initial={{ x: 48, opacity: 0 }}
               animate={{ x: 0, opacity: 1, transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.55 } }}
               exit={{ x: 48, opacity: 0, transition: { duration: 0.3 } }}
             >
-              <button type="button" className="corridor-detail__close" onClick={closeFocus} aria-label={t.close} autoFocus><X aria-hidden="true" /></button>
+              <button type="button" className="corridor-detail__close" onClick={closeFocus} aria-label={t.close}><X aria-hidden="true" /></button>
               <p className="corridor-meta"><i style={{ background: focusedEntry.palette[0] }} aria-hidden="true" />{focusedEntry.meta}</p>
               <h2 id="corridor-detail-title">{focusedEntry.title}</h2>
               {project ? <p className="corridor-detail__sub">{localize(project.dek, locale)}</p> : null}

@@ -4,6 +4,7 @@ import { Link, useLocation } from 'wouter';
 import { useAppPreferences, localize } from '../../context/AppPreferences';
 import type { JournalEntry, PortfolioProject, SiteSettings } from '../../domain/content';
 import { useLocaleHref } from '../../hooks/useLocaleHref';
+import { useOverlayFocus } from '../../hooks/useOverlayFocus';
 import { availabilityLabel } from '../../lib/availability';
 
 interface SiteHeaderProps {
@@ -48,44 +49,17 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
 
   useEffect(() => {
     document.body.classList.toggle('nav-open', menuOpen);
-    if (!menuOpen) return () => document.body.classList.remove('nav-open');
-
-    const background = [document.querySelector<HTMLElement>('#main-content'), document.querySelector<HTMLElement>('.site-footer')].filter(Boolean) as HTMLElement[];
-    const menuButton = menuButtonRef.current;
-    background.forEach((element) => element.setAttribute('inert', ''));
-    const focusable = () => [
-      menuButton,
-      ...Array.from(mobileMenuRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? []),
-    ].filter(Boolean) as HTMLElement[];
-    window.requestAnimationFrame(() => focusable()[1]?.focus());
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setMenuOpen(false);
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const elements = focusable();
-      const first = elements[0];
-      const last = elements[elements.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.classList.remove('nav-open');
-      background.forEach((element) => element.removeAttribute('inert'));
-      document.removeEventListener('keydown', handleKeyDown);
-      menuButton?.focus();
-    };
+    return () => document.body.classList.remove('nav-open');
   }, [menuOpen]);
+
+  useOverlayFocus({
+    open: menuOpen,
+    containerRef: mobileMenuRef,
+    extraFocusRefs: [menuButtonRef],
+    inertTargets: ['#main-content', '.site-footer'],
+    onDismiss: () => setMenuOpen(false),
+    fallbackFocusRef: menuButtonRef,
+  });
 
   return (
     <header ref={headerRef} className={`site-header${scrolled ? ' site-header--scrolled' : ''}`}>
