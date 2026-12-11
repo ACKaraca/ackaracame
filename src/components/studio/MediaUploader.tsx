@@ -4,6 +4,7 @@ import {
   uploadAdminImage,
 } from '../../lib/firebase/adminRepository';
 import { readableError } from './editorUtils';
+import { StudioProgressBar } from './StudioProgressBar';
 
 export type UploadRole = 'cover' | 'gallery';
 export type AdminImageUpload = Awaited<ReturnType<typeof uploadAdminImage>> & {
@@ -128,9 +129,7 @@ export const MediaUploader = ({ onUploaded, onBusyChange }: MediaUploaderProps) 
       </div>
 
       {uploading ? (
-        <div className="studio-progress" aria-label={`Yükleme yüzde ${progress}`}>
-          <span style={{ width: `${progress}%` }} />
-        </div>
+        <StudioProgressBar label={`Yükleme yüzde ${progress}`} value={progress} />
       ) : null}
       {error ? <p className="studio-message studio-message--error" role="alert">{error}</p> : null}
       {lastUrl ? (

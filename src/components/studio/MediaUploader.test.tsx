@@ -86,4 +86,35 @@ describe('MediaUploader', () => {
     expect(onUploaded).not.toHaveBeenCalled();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:staging-preview');
   });
+
+  it('exposes an accessible progressbar while uploading', async () => {
+    let reportProgress: ((percentage: number) => void) | undefined;
+    let resolveUpload: ((value: typeof stagedUpload) => void) | undefined;
+    vi.mocked(uploadAdminImage).mockImplementationOnce((_file, onProgress) => {
+      reportProgress = onProgress;
+      return new Promise((resolve) => {
+        resolveUpload = resolve;
+      });
+    });
+
+    render(<MediaUploader onUploaded={vi.fn()} />);
+    const file = new File(['RIFF____WEBP'], 'project.webp', { type: 'image/webp' });
+    fireEvent.change(screen.getByLabelText(/^Görsel dosyası/), {
+      target: { files: [file] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Yükle ve ekle' }));
+
+    const progressbar = await screen.findByRole('progressbar');
+    expect(progressbar).toHaveAttribute('aria-label', 'Yükleme yüzde 0');
+    expect(progressbar).toHaveAttribute('aria-valuemin', '0');
+    expect(progressbar).toHaveAttribute('aria-valuemax', '100');
+    expect(progressbar).toHaveAttribute('aria-valuenow', '0');
+
+    reportProgress?.(64);
+    await waitFor(() => expect(progressbar).toHaveAttribute('aria-valuenow', '64'));
+    expect(progressbar).toHaveAttribute('aria-label', 'Yükleme yüzde 64');
+
+    resolveUpload?.(stagedUpload);
+    await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
+  });
 });

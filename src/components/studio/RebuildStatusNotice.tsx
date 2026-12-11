@@ -2,6 +2,7 @@ import type {
   SiteRebuildRequest,
   SiteRebuildStatusResult,
 } from '../../lib/firebase/adminRepository';
+import { StudioLiveStatus } from './StudioLiveStatus';
 
 export type RebuildStatus =
   | { state: 'idle' }
@@ -34,34 +35,51 @@ export const RebuildStatusNotice = ({
   if (status.state === 'idle') return null;
   if (status.state === 'requesting') {
     return (
-      <aside className="studio-rebuild-notice studio-rebuild-notice--pending" role="status">
-        <span className="studio-spinner" aria-hidden="true" />
-        <div><small>Manual · exact revision monitor</small><strong>Rebuild isteği gönderiliyor.</strong><p>Statik site ve SEO için güvenli dağıtım hattı çağrılıyor…</p></div>
-      </aside>
+      <StudioLiveStatus
+        tone="pending"
+        icon={<span className="studio-spinner" aria-hidden="true" />}
+        eyebrow="Manual · exact revision monitor"
+        title="Rebuild isteği gönderiliyor."
+        body="Statik site ve SEO için güvenli dağıtım hattı çağrılıyor…"
+      />
     );
   }
   if (status.state === 'deploying') {
     return (
-      <aside className="studio-rebuild-notice studio-rebuild-notice--pending" role="status">
-        <span aria-hidden="true">↗</span>
-        <div><small>Manual · exact revision monitor</small><strong>Rebuild hook’u kabul edildi; dağıtım sonucu bekleniyor.</strong><p>{status.coalesced ? 'Değişiklik önceki istekle birleştirildi ve kaybolmadan hook’a ulaştı.' : 'Dağıtım hattı isteği kabul etti.'} Bu bildirim henüz canlı site başarısı değildir. Hedef revizyon: {status.revision} · Hook revizyonu: {status.acceptedRevision} · İstek: {status.requestId}</p></div>
-      </aside>
+      <StudioLiveStatus
+        tone="pending"
+        icon={<span aria-hidden="true">↗</span>}
+        eyebrow="Manual · exact revision monitor"
+        title="Rebuild hook’u kabul edildi; dağıtım sonucu bekleniyor."
+        body={`${status.coalesced ? 'Değişiklik önceki istekle birleştirildi ve kaybolmadan hook’a ulaştı.' : 'Dağıtım hattı isteği kabul etti.'} Bu bildirim henüz canlı site başarısı değildir. Hedef revizyon: ${status.revision} · Hook revizyonu: ${status.acceptedRevision} · İstek: ${status.requestId}`}
+      />
     );
   }
   if (status.state === 'deployed') {
     return (
-      <aside className="studio-rebuild-notice studio-rebuild-notice--success" role="status">
-        <span aria-hidden="true">✓</span>
-        <div><small>Manual · exact revision monitor</small><strong>Statik dağıtım canlı olarak doğrulandı.</strong><p>Revizyon {status.revision}, aktif yayın revizyonu {status.activeRevision}.{status.deploymentId ? ` Dağıtım: ${status.deploymentId}` : ''}</p></div>
-      </aside>
+      <StudioLiveStatus
+        tone="success"
+        icon={<span aria-hidden="true">✓</span>}
+        eyebrow="Manual · exact revision monitor"
+        title="Statik dağıtım canlı olarak doğrulandı."
+        body={`Revizyon ${status.revision}, aktif yayın revizyonu ${status.activeRevision}.${status.deploymentId ? ` Dağıtım: ${status.deploymentId}` : ''}`}
+      />
     );
   }
   return (
-    <aside className="studio-rebuild-notice studio-rebuild-notice--failed" role="alert">
-      <span aria-hidden="true">!</span>
-      <div><small>Manual · exact revision monitor</small><strong>Statik site henüz güncellenmedi.</strong><p>{status.error} Rebuild isteğini yeniden deneyebilirsiniz; mevcut Firestore içeriği değişmeden korunur.</p></div>
-      <button type="button" className="studio-button studio-button--danger" onClick={() => onRetry(status.request)}>Rebuild’i yeniden dene</button>
-    </aside>
+    <StudioLiveStatus
+      tone="failed"
+      assertive
+      icon={<span aria-hidden="true">!</span>}
+      eyebrow="Manual · exact revision monitor"
+      title="Statik site henüz güncellenmedi."
+      body={`${status.error} Rebuild isteğini yeniden deneyebilirsiniz; mevcut Firestore içeriği değişmeden korunur.`}
+      action={(
+        <button type="button" className="studio-button studio-button--danger" onClick={() => onRetry(status.request)}>
+          Rebuild’i yeniden dene
+        </button>
+      )}
+    />
   );
 };
 
@@ -143,32 +161,50 @@ export const LatestRebuildStatusNotice = ({
 }) => {
   if (!result && loading) {
     return (
-      <aside className="studio-rebuild-notice studio-rebuild-notice--pending" role="status">
-        <span className="studio-spinner" aria-hidden="true" />
-        <div><strong>Sunucu rebuild durumu okunuyor.</strong><p>Otomatik outbox ve canlı dağıtım revizyonu doğrulanıyor…</p></div>
-      </aside>
+      <StudioLiveStatus
+        tone="pending"
+        icon={<span className="studio-spinner" aria-hidden="true" />}
+        title="Sunucu rebuild durumu okunuyor."
+        body="Otomatik outbox ve canlı dağıtım revizyonu doğrulanıyor…"
+      />
     );
   }
   if (!result) {
     return (
-      <aside className="studio-rebuild-notice studio-rebuild-notice--failed" role="alert">
-        <span aria-hidden="true">!</span>
-        <div><strong>Otomatik rebuild durumu okunamadı.</strong><p>{error || 'Bilinmeyen durum okuma hatası.'} İçerik kaydı bundan etkilenmedi.</p></div>
-        <button type="button" className="studio-button studio-button--danger" onClick={onRefresh} disabled={loading}>Durumu yeniden oku</button>
-      </aside>
+      <StudioLiveStatus
+        tone="failed"
+        assertive
+        icon={<span aria-hidden="true">!</span>}
+        title="Otomatik rebuild durumu okunamadı."
+        body={`${error || 'Bilinmeyen durum okuma hatası.'} İçerik kaydı bundan etkilenmedi.`}
+        action={(
+          <button type="button" className="studio-button studio-button--danger" onClick={onRefresh} disabled={loading}>
+            Durumu yeniden oku
+          </button>
+        )}
+      />
     );
   }
 
   const presentation = latestRebuildPresentation(result);
+  const assertive = Boolean(error) || presentation.tone === 'failed';
   return (
-    <aside className={`studio-rebuild-notice studio-rebuild-notice--${error ? 'failed' : presentation.tone}`} role={error || presentation.tone === 'failed' ? 'alert' : 'status'}>
-      <span aria-hidden="true">{presentation.tone === 'success' ? '✓' : presentation.tone === 'failed' || error ? '!' : '↗'}</span>
-      <div>
-        <small>{presentation.label} · automatic outbox</small>
-        <strong>{presentation.title}</strong>
-        <p>{presentation.body}{error ? ` Son durum yenilemesi başarısız: ${error}` : ''}</p>
-      </div>
-      <button type="button" className="studio-button studio-button--quiet" onClick={onRefresh} disabled={loading}>{loading ? 'Okunuyor…' : 'Durumu yenile'}</button>
-    </aside>
+    <StudioLiveStatus
+      tone={error ? 'failed' : presentation.tone}
+      assertive={assertive}
+      icon={(
+        <span aria-hidden="true">
+          {presentation.tone === 'success' ? '✓' : presentation.tone === 'failed' || error ? '!' : '↗'}
+        </span>
+      )}
+      eyebrow={`${presentation.label} · automatic outbox`}
+      title={presentation.title}
+      body={`${presentation.body}${error ? ` Son durum yenilemesi başarısız: ${error}` : ''}`}
+      action={(
+        <button type="button" className="studio-button studio-button--quiet" onClick={onRefresh} disabled={loading}>
+          {loading ? 'Okunuyor…' : 'Durumu yenile'}
+        </button>
+      )}
+    />
   );
 };

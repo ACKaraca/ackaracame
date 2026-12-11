@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
-import { LoginPanel, MfaPanel, MisconfiguredPanel } from './StudioAuth';
+import { LoginPanel, MfaPanel, MisconfiguredPanel, StudioLoading } from './StudioAuth';
 
 describe('studio authentication panels', () => {
   it('submits email and password through the protected login action', async () => {
@@ -45,5 +45,30 @@ describe('studio authentication panels', () => {
       screen.getByRole('heading', { name: 'Firebase bağlantısı yapılandırılmamış' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Authentication + MFA')).toBeInTheDocument();
+  });
+
+  it('renders a single main landmark (#main-content) and h1 across all auth shells', () => {
+    const cases = [
+      <LoginPanel key="login" error={null} onLogin={vi.fn(async () => undefined)} />,
+      <MfaPanel
+        key="mfa"
+        label="ACK Authenticator"
+        error={null}
+        onVerify={vi.fn(async () => undefined)}
+        onCancel={vi.fn()}
+      />,
+      <MisconfiguredPanel key="misconfigured" />,
+      <StudioLoading key="loading" />,
+    ];
+
+    for (const view of cases) {
+      const { container, unmount } = render(view);
+      const mains = container.querySelectorAll('main');
+      expect(mains).toHaveLength(1);
+      expect(mains[0]).toHaveAttribute('id', 'main-content');
+      expect(mains[0]).toHaveAttribute('tabindex', '-1');
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      unmount();
+    }
   });
 });

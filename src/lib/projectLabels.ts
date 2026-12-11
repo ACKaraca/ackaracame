@@ -1,6 +1,23 @@
-// Labels shared by the project page and the project corridor.
+// Labels shared by the project card, project page, and project corridor.
 
 export const textParagraphs = (value: string) => value.split(/\n{2,}/).filter(Boolean);
+
+export const disciplineLabels = {
+  tr: {
+    architecture: 'Mimarlık',
+    software: 'Yazılım',
+    hybrid: 'Hibrit pratik',
+    research: 'Araştırma',
+  },
+  en: {
+    architecture: 'Architecture',
+    software: 'Software',
+    hybrid: 'Hybrid practice',
+    research: 'Research',
+  },
+} as const;
+
+export const gameLabel = { tr: 'Oyun', en: 'Game' } as const;
 
 export const stageLabels = {
   tr: {

@@ -4,6 +4,7 @@ import {
   useRef,
   type KeyboardEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from 'react';
 
 interface StudioDialogProps {
@@ -38,19 +39,53 @@ export const StudioDialog = ({
 }: StudioDialogProps) => {
   const titleId = useId();
   const descriptionId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const onCloseRef = useRef(onClose);
+  const escapeHandledRef = useRef(false);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
-    const previousFocus = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+    escapeHandledRef.current = false;
+
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    window.requestAnimationFrame(() => {
-      panelRef.current?.querySelector<HTMLElement>(focusableSelector)?.focus();
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+
+    const frame = window.requestAnimationFrame(() => {
+      dialog.querySelector<HTMLElement>(focusableSelector)?.focus();
     });
 
+    const handleWindowKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      escapeHandledRef.current = true;
+      onCloseRef.current();
+      queueMicrotask(() => {
+        escapeHandledRef.current = false;
+      });
+    };
+    window.addEventListener('keydown', handleWindowKeyDown);
+
     return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', handleWindowKeyDown);
+      if (dialog.open) {
+        if (typeof dialog.close === 'function') dialog.close();
+        else dialog.removeAttribute('open');
+      }
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus();
     };
@@ -58,16 +93,17 @@ export const StudioDialog = ({
 
   if (!open) return null;
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onClose();
-      return;
-    }
-    if (event.key !== 'Tab' || !panelRef.current) return;
+  const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
+    event.preventDefault();
+    if (escapeHandledRef.current) return;
+    onClose();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
+    if (event.key !== 'Tab' || !dialogRef.current) return;
 
     const focusable = Array.from(
-      panelRef.current.querySelectorAll<HTMLElement>(focusableSelector),
+      dialogRef.current.querySelectorAll<HTMLElement>(focusableSelector),
     );
     if (focusable.length === 0) return;
     const first = focusable[0];
@@ -84,21 +120,19 @@ export const StudioDialog = ({
   };
 
   return (
-    <div
-      className="studio-dialog-backdrop"
+    <dialog
+      ref={dialogRef}
+      className={`studio-dialog${danger ? ' studio-dialog--danger' : ''}`}
+      aria-modal="true"
+      aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
+      onCancel={handleCancel}
+      onKeyDown={handleKeyDown}
       onMouseDown={(event) => {
-        if (event.currentTarget === event.target) onClose();
+        if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div
-        ref={panelRef}
-        className={`studio-dialog${danger ? ' studio-dialog--danger' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
-        onKeyDown={handleKeyDown}
-      >
+      <div className="studio-dialog__panel">
         <div className="studio-dialog__header">
           <div>
             <p className="studio-kicker">Content studio</p>
@@ -112,7 +146,7 @@ export const StudioDialog = ({
         {children ? <div className="studio-dialog__content">{children}</div> : null}
         {actions ? <div className="studio-dialog__actions">{actions}</div> : null}
       </div>
-    </div>
+    </dialog>
   );
 };
 
