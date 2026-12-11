@@ -22,7 +22,7 @@ const FONT = '"Manrope Variable", system-ui, sans-serif';
  * A thin menu strip bevelled 45° across a corridor corner. The camera owner moves it each
  * frame with `place`; `pick` maps a hit's UV back to a menu item.
  */
-export const createMenuStrip = (items: MenuItem[], corner: MenuCorner, dark: boolean) => {
+export const createMenuStrip = (items: MenuItem[], corner: MenuCorner, dark: boolean, onRedraw?: () => void) => {
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_W;
   canvas.height = CANVAS_H;
@@ -79,7 +79,10 @@ export const createMenuStrip = (items: MenuItem[], corner: MenuCorner, dark: boo
     texture.needsUpdate = true;
   };
   draw();
-  void document.fonts?.ready.then(draw);
+  void document.fonts?.ready.then(() => {
+    draw();
+    onRedraw?.();
+  });
 
   const signX = corner === 'top-left' ? -1 : 1;
   const signY = corner === 'top-left' ? 1 : -1;
