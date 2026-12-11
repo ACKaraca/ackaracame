@@ -24,6 +24,7 @@
   const src = (p, f) => BASE + 'assets/' + p.slug + '/' + f;
   const tsrc = (p, f) => (p.slug === '_process' ? BASE + 'assets/_process/' + f : BASE + 'assets/_thumbs/' + p.slug + '__' + f);
   const ZOOM_ICON = '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+  const toFullSrc = (s) => String(s || '').replace(/assets\/_thumbs\/([a-z0-9]+)__/, 'assets/$1/');
   function img(p, it, opt) {
     opt = opt || {};
     const cls = ['fig', opt.contain ? 'contain' : '', opt.sh ? 'sh' : '', opt.cls || ''].join(' ').trim();
@@ -101,7 +102,7 @@
     return renderTree(best, W, H, gap, cap, (leaf, dev) => {
       const photo = !/^(plan|detay|kesit|kampus|axo|gorunus|vaziyet|konsept|balon|aks|pafta|arsiv|yerlesim|genel|oda|struktur)/.test(leaf.it.file) || opt.cover;
       const fit = dev < (photo ? 0.5 : 0.1);
-      return cell(leaf.p, leaf.it, { a: 'zoom', d: 0.1 + leaf.i * 0.1, contain: !fit, cls: (fit ? 'pkc' : 'pkt') + (photo ? ' photo' : '') });
+      return cell(leaf.p, leaf.it, { a: 'zoom', d: 0.1 + leaf.i * 0.1, contain: !fit, thumb: !PRINT, cls: (fit ? 'pkc' : 'pkt') + (photo ? ' photo' : '') });
     });
   }
 
@@ -477,7 +478,15 @@
     pw.querySelectorAll('img[data-src]').forEach((im) => {
       if (prio === 'near') im.fetchPriority = 'low';
       else if (prio === 'cur' && im.classList.contains('fill')) im.fetchPriority = 'high';
-      im.src = im.dataset.src; im.removeAttribute('data-src');
+      const nextSrc = im.dataset.src;
+      if (nextSrc && nextSrc.indexOf('assets/_thumbs/') !== -1) {
+        im.onerror = () => {
+          im.onerror = null;
+          const full = toFullSrc(im.getAttribute('src'));
+          if (full && full !== im.getAttribute('src')) im.src = full;
+        };
+      }
+      im.src = nextSrc; im.removeAttribute('data-src');
     });
   }
   function loadAll() { pws.forEach((_, i) => loadPage(i)); }
@@ -527,8 +536,7 @@
   function isLBOpen() { return lb.open || lb.classList.contains('on'); }
   function openLB(im, trigger) {
     lbTrigger = trigger || document.activeElement;
-    let s = im.getAttribute('src') || '';
-    s = s.replace(/assets\/_thumbs\/([a-z0-9]+)__/, 'assets/$1/');
+    const s = toFullSrc(im.getAttribute('src') || '');
     const big = lb.querySelector('img');
     big.removeAttribute('src'); // yoksa yenisi inene kadar bir önceki görsel görünür
     big.src = s;
@@ -873,7 +881,15 @@
     if (!queued) requestAnimationFrame(() => { const st = pws[cur].style; st.setProperty('--mx', mxy[0].toFixed(3)); st.setProperty('--my', mxy[1].toFixed(3)); mxy = null; });
   }, { passive: true });
   window.addEventListener('resize', fit);
-  window.addEventListener('beforeprint', () => { loadAll(); body.dataset.prev = mode; });
+  window.addEventListener('beforeprint', () => {
+    loadAll();
+    document.querySelectorAll('.pc img, .pd img, .pv img, .hp img').forEach((im) => {
+      const curSrc = im.getAttribute('src');
+      const full = toFullSrc(curSrc);
+      if (curSrc && full !== curSrc) im.src = full;
+    });
+    body.dataset.prev = mode;
+  });
 
   /* ---------- başlat ---------- */
   fit();
