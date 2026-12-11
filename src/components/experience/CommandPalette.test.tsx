@@ -102,4 +102,23 @@ describe('CommandPalette', () => {
     await user.click(result);
     expect(onNavigate).not.toHaveBeenCalled();
   });
+
+  it('includes visible Esc text at the start of the close button accessible name and closes on click', async () => {
+    const user = userEvent.setup();
+    render(
+      <CommandPalette
+        defaultOpen
+        labels={{ close: 'Close search' }}
+        navigationItems={navigationItems}
+        projects={projects}
+      />,
+    );
+
+    const closeButton = screen.getByRole('button', { name: /^Esc\b/i });
+    expect(closeButton).not.toHaveAttribute('aria-label');
+    expect(closeButton).toHaveAccessibleName('Esc — Close search');
+
+    await user.click(closeButton);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });

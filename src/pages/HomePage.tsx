@@ -16,6 +16,7 @@ import { availabilityLabel, isAcceptingInquiries } from '../lib/availability';
 import { COMPANY_REGISTER_URL, company } from '../lib/company';
 import { setViewMode, type CorridorPage } from '../lib/viewMode';
 import { textParagraphs } from '../lib/projectLabels';
+import { LocaleToggleButton } from '../components/layout/LocaleToggleButton';
 import '../components/corridor/corridor.css';
 
 const copy = {
@@ -43,7 +44,6 @@ const copy = {
     journal: 'Günlük',
     heading: 'Ahmet Cem Karaca — portfolyo',
     theme: 'Renk temasını değiştir',
-    locale: 'Switch to English',
     home: 'Ana koridor',
     privacy: 'Gizlilik',
     terms: 'Koşullar',
@@ -98,7 +98,6 @@ const copy = {
     journal: 'Journal',
     heading: 'Ahmet Cem Karaca — portfolio',
     theme: 'Toggle colour theme',
-    locale: 'Türkçeye geç',
     home: 'Home',
     privacy: 'Privacy',
     terms: 'Terms',
@@ -196,7 +195,7 @@ const KineticTitle = ({ id, title }: { id: string; title: string }) => {
 /** The corridor home, or (with `page`) the corridor presentation of a sub-page. */
 export default function HomePage({ page }: { page?: CorridorPage }) {
   const { settings, projects, journal, lab } = useContent();
-  const { locale, setLocale, resolvedTheme, setTheme } = useAppPreferences();
+  const { locale, resolvedTheme, setTheme } = useAppPreferences();
   const [, navigate] = useLocation();
   const t = copy[locale];
   const acceptingInquiries = isAcceptingInquiries(settings.availability);
@@ -553,9 +552,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
               {resolvedTheme === 'dark' ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
             </button>
             {!branch ? (
-              <button type="button" className="corridor-chip corridor-chip--round" onClick={() => setLocale(locale === 'tr' ? 'en' : 'tr')} aria-label={t.locale}>
-                {locale === 'tr' ? 'EN' : 'TR'}
-              </button>
+              <LocaleToggleButton className="corridor-chip corridor-chip--round" />
             ) : null}
             <button type="button" className="corridor-chip" onClick={() => setIndexOpen((open) => !open)} aria-expanded={indexOpen || fallback} aria-controls="corridor-index">
               {t.index}<sup>{entries.length}</sup>

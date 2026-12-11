@@ -456,12 +456,12 @@ export function CommandPalette({
             value={query}
           />
           <button
-            aria-label={labels.close}
             className="experience-command-palette-close"
             onClick={close}
             type="button"
           >
-            <span aria-hidden="true">Esc</span>
+            <span>Esc</span>{' '}
+            <span className="experience-command-palette-sr-only">{`— ${labels.close}`}</span>
           </button>
         </div>
 
