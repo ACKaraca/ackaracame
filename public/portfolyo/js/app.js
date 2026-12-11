@@ -23,6 +23,7 @@
   const BASE = '/portfolyo/';
   const src = (p, f) => BASE + 'assets/' + p.slug + '/' + f;
   const tsrc = (p, f) => (p.slug === '_process' ? BASE + 'assets/_process/' + f : BASE + 'assets/_thumbs/' + p.slug + '__' + f);
+  const toFullSrc = (s) => String(s || '').replace(/assets\/_thumbs\/([a-z0-9]+)__/, 'assets/$1/');
   function img(p, it, opt) {
     opt = opt || {};
     const cls = ['fig', opt.contain ? 'contain' : '', opt.sh ? 'sh' : '', opt.cls || ''].join(' ').trim();
@@ -92,7 +93,7 @@
     return renderTree(best, W, H, gap, cap, (leaf, dev) => {
       const photo = !/^(plan|detay|kesit|kampus|axo|gorunus|vaziyet|konsept|balon|aks|pafta|arsiv|yerlesim|genel|oda|struktur)/.test(leaf.it.file) || opt.cover;
       const fit = dev < (photo ? 0.5 : 0.1);
-      return cell(leaf.p, leaf.it, { a: 'zoom', d: 0.1 + leaf.i * 0.1, contain: !fit, cls: (fit ? 'pkc' : 'pkt') + (photo ? ' photo' : '') });
+      return cell(leaf.p, leaf.it, { a: 'zoom', d: 0.1 + leaf.i * 0.1, contain: !fit, thumb: !PRINT, cls: (fit ? 'pkc' : 'pkt') + (photo ? ' photo' : '') });
     });
   }
 
@@ -330,7 +331,7 @@
     return {
       cls: 'dark pv',
       html:
-        '<div class="mos n' + v.length + '">' + v.map((it, i) => (/^(axo|plan|kesit)_/.test(it.file) ? img(p, it, { a: 'zoom', d: 0.1 + i * 0.12, ovl: false, contain: true, cls: 'zoomy lightfig' }) : img(p, it, { a: 'zoom', d: 0.1 + i * 0.12, ovl: true, sh: true, cls: 'zoomy' }))).join('') + '</div>' +
+        '<div class="mos n' + v.length + '">' + v.map((it, i) => (/^(axo|plan|kesit)_/.test(it.file) ? img(p, it, { a: 'zoom', d: 0.1 + i * 0.12, ovl: false, contain: true, thumb: !PRINT, cls: 'zoomy lightfig' }) : img(p, it, { a: 'zoom', d: 0.1 + i * 0.12, ovl: true, sh: true, thumb: !PRINT, cls: 'zoomy' }))).join('') + '</div>' +
         '<div class="band"></div><div class="tl2 lbl" style="color:#fff;top:24px;left:52px;position:absolute;z-index:6;font:500 9.5px var(--f-mono);letter-spacing:.2em;text-transform:uppercase;text-shadow:0 1px 6px rgba(0,0,0,.6)"><b style="color:var(--red);font-weight:500">' + pad(pg.idx) + '</b> &nbsp; ' + esc(p.title) + ' — Görseller</div>' +
         '<div class="foot on-dark" style="z-index:7;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)"><span></span><span class="n" style="text-shadow:0 1px 8px rgba(0,0,0,.7)">' + pad(n) + '</span></div>',
     };
@@ -459,7 +460,15 @@
     pw.querySelectorAll('img[data-src]').forEach((im) => {
       if (prio === 'near') im.fetchPriority = 'low';
       else if (prio === 'cur' && im.classList.contains('fill')) im.fetchPriority = 'high';
-      im.src = im.dataset.src; im.removeAttribute('data-src');
+      const nextSrc = im.dataset.src;
+      if (nextSrc && nextSrc.indexOf('assets/_thumbs/') !== -1) {
+        im.onerror = () => {
+          im.onerror = null;
+          const full = toFullSrc(im.getAttribute('src'));
+          if (full && full !== im.getAttribute('src')) im.src = full;
+        };
+      }
+      im.src = nextSrc; im.removeAttribute('data-src');
     });
   }
   function loadAll() { pws.forEach((_, i) => loadPage(i)); }
@@ -501,8 +510,7 @@
   lb.innerHTML = '<img alt="" decoding="async"><div class="cap"></div>';
   document.body.appendChild(lb);
   function openLB(im) {
-    let s = im.getAttribute('src') || '';
-    s = s.replace(/assets\/_thumbs\/([a-z0-9]+)__/, 'assets/$1/');
+    const s = toFullSrc(im.getAttribute('src') || '');
     const big = lb.querySelector('img');
     big.removeAttribute('src'); // yoksa yenisi inene kadar bir önceki görsel görünür
     big.src = s;
@@ -702,7 +710,15 @@
     if (!queued) requestAnimationFrame(() => { const st = pws[cur].style; st.setProperty('--mx', mxy[0].toFixed(3)); st.setProperty('--my', mxy[1].toFixed(3)); mxy = null; });
   }, { passive: true });
   window.addEventListener('resize', fit);
-  window.addEventListener('beforeprint', () => { loadAll(); body.dataset.prev = mode; });
+  window.addEventListener('beforeprint', () => {
+    loadAll();
+    document.querySelectorAll('.pc img, .pd img, .pv img, .hp img').forEach((im) => {
+      const curSrc = im.getAttribute('src');
+      const full = toFullSrc(curSrc);
+      if (curSrc && full !== curSrc) im.src = full;
+    });
+    body.dataset.prev = mode;
+  });
 
   /* ---------- başlat ---------- */
   fit();
