@@ -111,6 +111,7 @@
 .corridor-chip:hover { border-color: var(--corridor-ink); }
 .corridor-chip--solid { border-color: transparent; background: var(--corridor-ink); color: var(--corridor-bg); }
 .corridor-chip--solid:hover { opacity: 0.88; }
+.corridor-chip__label-short { display: none; }
 
 /* Opening view: the copy from the former home hero, shown before the first piece. */
 .corridor-intro {
@@ -154,7 +155,7 @@
 .corridor-intro__stats dt { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; }
 .corridor-intro__stats dd { margin: 0; font: 600 0.7rem/1.3 var(--corridor-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--corridor-soft); }
 
-.corridor:not([data-start]) .corridor-intro { opacity: 0; transform: translateY(1.5rem); }
+.corridor:not([data-start]) .corridor-intro { opacity: 0; transform: translateY(1.5rem); pointer-events: none; }
 .corridor:not([data-start]) .corridor-intro * { pointer-events: none; }
 .corridor[data-start] .corridor-hud--info { opacity: 0; transform: translateY(1.5rem); }
 .corridor[data-start] .corridor-hud--info * { pointer-events: none; }
@@ -268,11 +269,12 @@
 .corridor-index__num,
 .corridor-index__meta { font: 600 0.7rem/1.3 var(--corridor-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--corridor-soft); }
 .corridor-index__title { font-size: clamp(1.4rem, 3.4vw, 2.6rem); font-weight: 780; letter-spacing: -0.03em; transition: transform 0.3s cubic-bezier(.22, 1, .36, 1); }
+.corridor-index__footer { max-width: 64rem; margin: 1.5rem auto 0; display: flex; justify-content: flex-start; }
 
 .corridor[data-focused] .corridor-hud--info,
 .corridor[data-focused] .corridor-intro,
 .corridor[data-focused] .corridor-scrubber,
-.corridor[data-focused] .corridor-hud__actions { opacity: 0; }
+.corridor[data-focused] .corridor-hud__actions { opacity: 0; pointer-events: none; }
 .corridor[data-focused] .corridor-hud--info *,
 .corridor[data-focused] .corridor-intro *,
 .corridor[data-focused] .corridor-scrubber *,
@@ -408,6 +410,145 @@
   .corridor-detail--text { width: auto; }
   .corridor-index a { grid-template-columns: 2.25rem 1fr; }
   .corridor-index__meta { display: none; }
+}
+
+@media (max-width: 640px), (max-height: 620px) {
+  .corridor-intro {
+    top: var(--corridor-top-offset, 6.25rem);
+    bottom: auto;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-height: calc(100dvh - var(--corridor-top-offset, 6.25rem) - 0.75rem);
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+    gap: 0.7rem;
+    padding: 1rem;
+    border: 1px solid var(--corridor-line);
+    border-radius: 1rem;
+    background: var(--corridor-glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .corridor-intro__status {
+    font-size: 0.74rem;
+    padding: 0.35rem 0.7rem;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .corridor-intro__headline {
+    font-size: clamp(1.85rem, 8.5vw, 2.5rem);
+    line-height: 1.04;
+  }
+
+  .corridor-intro__body {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .corridor-intro__actions {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .corridor-intro__actions .corridor-cta,
+  .corridor-intro__actions .corridor-next {
+    width: 100%;
+    justify-content: center;
+    padding: 0.7rem 1rem;
+    min-height: 2.75rem;
+    font-size: 0.88rem;
+  }
+
+  .corridor-intro__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--corridor-line);
+  }
+
+  .corridor-intro__stats dt {
+    font-size: 1.35rem;
+    line-height: 1;
+  }
+
+  .corridor-intro__stats dd {
+    font-size: 0.62rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 640px) {
+  .corridor {
+    --corridor-top-offset: 3.75rem;
+  }
+
+  .corridor-hud--top {
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .corridor-brand {
+    min-width: 0;
+    gap: 0;
+  }
+
+  .corridor-brand strong {
+    font-size: 0.72rem;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  .corridor-brand span {
+    display: none;
+  }
+
+  .corridor-hud__actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 0.3rem;
+  }
+
+  .corridor-chip {
+    min-height: 2rem;
+    padding: 0 0.58rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .corridor-chip--round {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    font-size: 0.68rem;
+  }
+
+  .corridor-chip svg {
+    width: 0.85rem;
+    height: 0.85rem;
+  }
+
+  .corridor-chip--contact,
+  .corridor-chip__label-full,
+  .corridor-chip--solid svg {
+    display: none;
+  }
+
+  .corridor-chip__label-short {
+    display: inline;
+  }
+
+  .corridor-index {
+    padding: 4.5rem 0.75rem 2.5rem;
+  }
 }
 
 /* Wall look buttons: phones only, crossed so the thumb sits away from the wall being shown. */
