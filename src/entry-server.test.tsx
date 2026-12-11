@@ -90,4 +90,21 @@ describe('localized static portfolio output', () => {
     expect(enHtml).toContain('lang="tr"');
     expect(enHtml).toContain('<span class="sr-only">— Türkçeye geç</span>');
   });
+
+  it('prerenders /, /classic, /work, and /about without throwing or hiding reveal content', () => {
+    const homeHtml = render('/');
+    const classicHtml = render('/classic');
+    const workHtml = render('/work');
+    const aboutHtml = render('/about');
+
+    expect(homeHtml).toContain('corridor');
+    expect(classicHtml).toContain('availability--enter');
+    expect(classicHtml).toContain('stats-band');
+    expect(workHtml).toContain('project-grid--archive');
+    expect(aboutHtml).toContain('architecture-portfolio');
+
+    for (const html of [homeHtml, classicHtml, workHtml, aboutHtml]) {
+      expect(html).not.toContain('reveal--hidden');
+    }
+  });
 });
