@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PropsWithChildren } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PropsWithChildren } from 'react';
 import clsx from 'clsx';
 import { useAppPreferences } from '../../context/AppPreferences';
 
@@ -19,6 +19,14 @@ export const Reveal = ({ children, delay = 0, className, as = 'div' }: PropsWith
 
   const shouldAnimate = motionEnabled && canObserve;
   const isVisible = !shouldAnimate || revealed;
+
+  // Content prerendered visible and already on screen stays visible instead of hiding after hydration.
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element || !shouldAnimate || revealed) return;
+    const rect = element.getBoundingClientRect();
+    if (rect.bottom > 0 && rect.top < window.innerHeight) setRevealed(true);
+  }, [shouldAnimate, revealed]);
 
   useEffect(() => {
     const element = ref.current;
