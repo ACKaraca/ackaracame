@@ -1447,9 +1447,6 @@ html[data-theme='dark'] .button--primary {
   --tilt-x: 0;
   --tilt-y: 0;
   counter-increment: project-card;
-}
-
-.project-card__link {
   position: relative;
   display: grid;
   height: 100%;
@@ -1462,7 +1459,7 @@ html[data-theme='dark'] .button--primary {
   transition: transform 420ms var(--ease-out), border-color 240ms ease, box-shadow 420ms var(--ease-out);
 }
 
-.project-card__link::before {
+.project-card::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -1474,14 +1471,39 @@ html[data-theme='dark'] .button--primary {
   pointer-events: none;
 }
 
-.project-card__link:hover {
+.project-card:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   box-shadow: var(--shadow-md), var(--glow);
   transform: translateY(-6px) rotateX(calc(var(--tilt-y) * 1deg)) rotateY(calc(var(--tilt-x) * 1deg));
 }
 
-.project-card__link:hover::before {
+.project-card:hover::before {
   opacity: 1;
+}
+
+.project-card:has(.project-card__link:focus-visible) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: var(--shadow-md), var(--glow);
+  outline: 2px solid var(--signal);
+  outline-offset: 4px;
+}
+
+.project-card__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.project-card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+@supports selector(:has(*)) {
+  .project-card__link:focus-visible {
+    outline: none;
+  }
 }
 
 .project-card__artwork {
@@ -1502,7 +1524,7 @@ html[data-theme='dark'] .button--primary {
   transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.project-card__link:hover .project-card__cover img {
+.project-card:hover .project-card__cover img {
   transform: scale(1.03);
 }
 
@@ -1543,7 +1565,7 @@ html[data-theme='dark'] .button--primary {
   transition: color 220ms ease;
 }
 
-.project-card__link:hover .project-card__heading-row h3 {
+.project-card:hover .project-card__heading-row h3 {
   color: var(--accent);
 }
 
@@ -1555,7 +1577,7 @@ html[data-theme='dark'] .button--primary {
   transition: transform 360ms var(--ease-spring), color 220ms ease, background-color 220ms ease;
 }
 
-.project-card__link:hover .project-card__heading-row svg {
+.project-card:hover .project-card__heading-row svg {
   transform: translate(4px, -4px);
   color: #fff;
   background: var(--accent);
@@ -3805,7 +3827,7 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
     opacity: 1;
   }
 
-  .project-card__link {
+  .project-card {
     transform: none;
   }
 }

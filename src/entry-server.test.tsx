@@ -81,12 +81,13 @@ describe('localized static portfolio output', () => {
     expect(trHtml).toContain('<a class="skip-link" href="#main-content">İçeriğe geç</a>');
     expect(trHtml).not.toContain('İçeriğe geç / Skip to content');
     expect(trHtml).toContain('lang="en"');
-    expect(trHtml).toContain('aria-label="Switch to English"');
+    expect(trHtml).toContain('<span class="sr-only">— Switch to English</span>');
+    expect(trHtml).not.toContain('aria-label="Switch to English"');
 
     const enHtml = render('/en/work');
     expect(enHtml).toContain('<a class="skip-link" href="#main-content">Skip to content</a>');
     expect(enHtml).not.toContain('İçeriğe geç / Skip to content');
     expect(enHtml).toContain('lang="tr"');
-    expect(enHtml).toContain('aria-label="Türkçeye geç"');
+    expect(enHtml).toContain('<span class="sr-only">— Türkçeye geç</span>');
   });
 });

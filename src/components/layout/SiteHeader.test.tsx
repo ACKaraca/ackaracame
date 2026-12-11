@@ -137,7 +137,7 @@ describe('SiteHeader locale-aware navigation', () => {
 
   it('sets lang="tr" on the locale toggle for English routes and lang="en" for Turkish routes', () => {
     const { unmount } = renderEnglishHeader();
-    const toTurkish = screen.getByRole('button', { name: 'Türkçeye geç' });
+    const toTurkish = screen.getByRole('button', { name: /Türkçeye geç/ });
     expect(toTurkish).toHaveAttribute('lang', 'tr');
     expect(toTurkish).toHaveClass('locale-button');
     unmount();
@@ -149,8 +149,35 @@ describe('SiteHeader locale-aware navigation', () => {
         </AppPreferencesProvider>
       </Router>,
     );
-    const toEnglish = screen.getByRole('button', { name: 'Switch to English' });
+    const toEnglish = screen.getByRole('button', { name: /Switch to English/ });
     expect(toEnglish).toHaveAttribute('lang', 'en');
     expect(toEnglish).toHaveClass('locale-button');
+  });
+
+  it('exposes visible EN/TR label at the start of the locale toggle accessible name without aria-label override', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <Router>
+        <AppPreferencesProvider>
+          <SiteHeader settings={siteSettings} projects={portfolioProjects} journal={journalEntries} />
+        </AppPreferencesProvider>
+      </Router>,
+    );
+
+    const trToEnButton = screen.getByRole('button', { name: /^EN\b/i });
+    expect(trToEnButton).not.toHaveAttribute('aria-label');
+    expect(trToEnButton).toHaveAccessibleName('EN — Switch to English');
+
+    await user.click(trToEnButton);
+
+    const enToTrButton = screen.getByRole('button', { name: /^TR\b/i });
+    expect(enToTrButton).not.toHaveAttribute('aria-label');
+    expect(enToTrButton).toHaveAccessibleName('TR — Türkçeye geç');
+
+    unmount();
+    renderEnglishHeader();
+    const routedEnButton = screen.getByRole('button', { name: /^TR\b/i });
+    expect(routedEnButton).not.toHaveAttribute('aria-label');
+    expect(routedEnButton).toHaveAccessibleName('TR — Türkçeye geç');
   });
 });

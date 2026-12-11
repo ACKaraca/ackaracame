@@ -18,7 +18,7 @@ describe('LocaleToggleButton', () => {
       </AppPreferencesProvider>,
     );
 
-    const button = screen.getByRole('button', { name: 'Switch to English' });
+    const button = screen.getByRole('button', { name: /Switch to English/ });
     expect(button).toHaveAttribute('lang', 'en');
     expect(button).toHaveClass('locale-button');
     expect(button).toHaveTextContent('EN');
@@ -37,7 +37,7 @@ describe('LocaleToggleButton', () => {
       </AppPreferencesProvider>,
     );
 
-    const button = screen.getByRole('button', { name: 'Türkçeye geç' });
+    const button = screen.getByRole('button', { name: /Türkçeye geç/ });
     expect(button).toHaveAttribute('lang', 'tr');
     expect(button).toHaveClass('corridor-chip', 'corridor-chip--round');
     expect(button).toHaveTextContent('TR');
