@@ -599,7 +599,14 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
         clearScheduledTimer();
         return;
       }
-      if (cancelled || settled || inFlight) return;
+      if (cancelled || inFlight) return;
+      // A settled poll re-checks once on return so rebuilds started while hidden still surface.
+      if (settled) {
+        settled = false;
+        consecutiveReadFailures = 0;
+        void poll();
+        return;
+      }
       const shouldResume = !hasPolled
         || lastStateWasInProgress
         || Date.now() < latestRebuildDiscoveryUntil.current

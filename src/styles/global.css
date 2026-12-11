@@ -72,7 +72,6 @@ html[data-theme='dark'] {
   --accent-glow: rgba(92, 116, 255, 0.35);
   --signal-soft: rgba(69, 208, 191, 0.13);
   --amber: #e8a33d;
-  --danger: #f27c68;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 16px 40px -16px rgba(0, 0, 0, 0.55);

@@ -311,7 +311,7 @@ describe('StudioWorkspace bounded rebuild polling', () => {
     expect(getLatestSiteRebuildStatus).toHaveBeenCalledTimes(1);
   });
 
-  it('emits zero polls while the tab is hidden and resumes on visibility only when needed', async () => {
+  it('emits zero polls while the tab is hidden and re-checks a settled state once per return', async () => {
     setDocumentHidden(true);
 
     render(<StudioWorkspace userEmail="admin@example.com" onLogout={vi.fn()} />);
@@ -328,14 +328,14 @@ describe('StudioWorkspace bounded rebuild polling', () => {
     });
     expect(getLatestSiteRebuildStatus).toHaveBeenCalledTimes(1);
 
-    // Subsequent hide/show on a settled terminal state emits zero polls.
+    // Returning to a settled terminal state re-checks exactly once, then settles again.
     await act(async () => {
       setDocumentHidden(true);
       await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
       setDocumentHidden(false);
       await vi.advanceTimersByTimeAsync(60 * 1000);
     });
-    expect(getLatestSiteRebuildStatus).toHaveBeenCalledTimes(1);
+    expect(getLatestSiteRebuildStatus).toHaveBeenCalledTimes(2);
   });
 
   it('pauses active background polling while hidden and resumes immediately when visible', async () => {
