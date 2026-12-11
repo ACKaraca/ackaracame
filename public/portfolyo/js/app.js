@@ -23,17 +23,26 @@
   const BASE = '/portfolyo/';
   const src = (p, f) => BASE + 'assets/' + p.slug + '/' + f;
   const tsrc = (p, f) => (p.slug === '_process' ? BASE + 'assets/_process/' + f : BASE + 'assets/_thumbs/' + p.slug + '__' + f);
+  const ZOOM_ICON = '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
   function img(p, it, opt) {
     opt = opt || {};
     const cls = ['fig', opt.contain ? 'contain' : '', opt.sh ? 'sh' : '', opt.cls || ''].join(' ').trim();
     const a = opt.a ? ' data-a="' + opt.a + '"' + (opt.d != null ? ' style="--d:' + opt.d + 's"' : '') : '';
     const style = opt.style ? ' style="' + opt.style + '"' : '';
-    return '<div class="' + cls + '"' + a + style + '><img data-src="' + esc(opt.thumb ? tsrc(p, it.file) : src(p, it.file)) + '" alt="' + esc(it.caption || p.title) + '" decoding="async">' +
-      (opt.ovl && it.caption ? '<div class="ovl">' + esc(it.caption) + '</div>' : '') + '</div>';
+    const alt = it.caption || p.title || '';
+    const inner = '<img data-src="' + esc(opt.thumb ? tsrc(p, it.file) : src(p, it.file)) + '" alt="' + esc(opt.decorative ? '' : alt) + '" decoding="async">' +
+      (opt.ovl && it.caption ? '<span class="ovl">' + esc(it.caption) + '</span>' : '');
+    if (opt.zoom) {
+      const label = (alt ? alt + ' — ' : '') + 'Büyüt';
+      return '<button type="button" class="' + cls + '" aria-label="' + esc(label) + '"' + a + style + '>' + inner +
+        '<span class="fig-zoom-badge">' + ZOOM_ICON + 'Büyüt</span></button>';
+    }
+    return '<div class="' + cls + '"' + a + style + '>' + inner + '</div>';
   }
   function cell(p, it, opt) {
     opt = opt || {};
-    return '<div class="cell">' + img(p, it, opt) + (it.caption ? '<div class="cap">' + esc(it.caption) + '</div>' : '') + '</div>';
+    const zopt = Object.assign({ zoom: true }, opt);
+    return '<div class="cell">' + img(p, it, zopt) + (it.caption ? '<div class="cap">' + esc(it.caption) + '</div>' : '') + '</div>';
   }
   const run = (left, right) => '<div class="run"><span>' + left + '</span><span>' + right + '</span></div>';
   const foot = (left, n) => '<div class="foot"><span>' + left + '</span><span class="n">' + pad(n) + '</span></div>';
@@ -149,18 +158,20 @@
     for (let i = 0; i < NC * per; i++) { const e = pool[i % Math.max(1, pool.length)]; if (e) cols[i % NC].push(e); }
     const col = (a, k) => {
       if (!a.length) return '<div class="col"></div>';
-      const html = a.concat(a).map((e, i) => img(e.p, e.it, { thumb: true, a: 'zoom', d: 0.25 + ((k * 3 + i) % 9) * 0.07 })).join('');
+      const html = a.concat(a).map((e, i) => img(e.p, e.it, { thumb: true, decorative: true, a: 'zoom', d: 0.25 + ((k * 3 + i) % 9) * 0.07 })).join('');
       return '<div class="col"><div class="drift ' + (k % 2 ? 'down' : 'up') + '" style="display:flex;flex-direction:column;gap:6px">' + html + '</div></div>';
     };
     return {
       cls: 'dark cover',
       html:
-        '<div class="cols">' + cols.map((a, k) => col(a, k)).join('') + '</div><div class="shade"></div>' +
+        '<div class="cols" aria-hidden="true">' + cols.map((a, k) => col(a, k)).join('') + '</div><div class="shade" aria-hidden="true"></div>' +
         '<div class="badge" data-a="down"><span class="ack"><span>ACK</span></span><span class="lbl" style="color:#EDEBE6">Mimarlık Portfolyosu · 2026</span></div>' +
+        '<button type="button" class="cover-motion-btn" aria-pressed="false">' +
+        '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Hareketi duraklat</span></button>' +
         '<div class="name"><div class="lbl" data-a="left" style="margin-bottom:22px">Mimar</div>' +
-        '<div class="h-xl" data-a="up" style="--d:.15s">S. Ahmet<br>Cem <em>Karaca</em></div></div>' +
+        '<h1 class="h-xl" data-a="up" style="--d:.15s">S. Ahmet<br>Cem <em>Karaca</em></h1></div>' +
         '<div class="sub"><div class="redbar" data-a="line" style="--d:.5s"></div>' +
-        '<p data-a="up" style="--d:.6s;margin-top:18px;font-size:15px;line-height:1.6;color:rgba(237,235,230,.82)">Kentsel ölçekten yapı detayına, konuttan kamusal programlara uzanan <b style="color:#fff;font-weight:500">10 seçili proje</b>: akademik stüdyo çalışmaları ve 15’ten fazla otel çiziminden seçilen beş çalışma.</p></div>' +
+        '<p data-a="up" style="--d:.6s;margin-top:18px;font-size:15px;line-height:1.6;color:rgba(237,235,230,.88)">Kentsel ölçekten yapı detayına, konuttan kamusal programlara uzanan <b style="color:#fff;font-weight:500">10 seçili proje</b>: akademik stüdyo çalışmaları ve 15’ten fazla otel çiziminden seçilen beş çalışma.</p></div>' +
         '<div class="meta"><span>Akdeniz Üniversitesi · Mimarlık · 2026</span><span>ackaraca.me</span></div>',
     };
   };
@@ -194,18 +205,18 @@
       run('<b>ACK</b> &nbsp; Portfolyo', 'Eğitim & Deneyim') +
       '<div class="colL"><div class="lbl" data-a="left">02 — Deneyim</div><h2 data-a="up">Mesleki yolculuk</h2>' +
       '<div class="tl">' +
-      '<div class="it now" data-a="up" style="--d:.1s"><div class="d">07/2026 — devam</div><h4>Betemu Mimarlık · Yarı zamanlı</h4><p>Avan proje çizimleri, 3B modelleme ve görselleştirme. Otel, hostel ve pansiyon yapılarının yangın yönetmeliğine uygunluğu için rölöve alma ve Yangın Tedbirleri Planları hazırlama.</p></div>' +
-      '<div class="it now" data-a="up" style="--d:.18s"><div class="d">12/2022 — devam</div><h4>ACKaraca Limited (UK) · Kurucu / Sahibi</h4><p>Perakende satış, yazılım–oyun geliştirme ve mimari çizim. 2026: Anthropic’in Claude for Startups programına kabul edildi.</p></div>' +
-      '<div class="it" data-a="up" style="--d:.26s"><div class="d">26/07/2025 — 01/09/2025</div><h4>Betemu Mimarlık · Stajyer (MİM 414)</h4><p>Ofis stajı: avan proje taslakları, ruhsat projesi çizimleri, belediye–mimar süreçleri.</p></div>' +
-      '<div class="it" data-a="up" style="--d:.34s"><div class="d">01/07/2024 — 05/08/2024</div><h4>Alperen Türkmen İnşaat · Stajyer (MİM 316)</h4><p>Şantiye stajı: kaba ve ince yapı imalatları, aplikasyon, malzeme ve iş programı.</p></div>' +
-      '<div class="it" data-a="up" style="--d:.42s"><div class="d">01/07/2023 — 01/08/2023</div><h4>Cenk Doğan Mimarlık · Stajyer (MİM 213)</h4><p>Mimari alan araştırması: yapıların sahada incelenmesi ve raporlanması.</p></div>' +
+      '<div class="it now" data-a="up" style="--d:.1s"><div class="d">07/2026 — devam</div><h3>Betemu Mimarlık · Yarı zamanlı</h3><p>Avan proje çizimleri, 3B modelleme ve görselleştirme. Otel, hostel ve pansiyon yapılarının yangın yönetmeliğine uygunluğu için rölöve alma ve Yangın Tedbirleri Planları hazırlama.</p></div>' +
+      '<div class="it now" data-a="up" style="--d:.18s"><div class="d">12/2022 — devam</div><h3>ACKaraca Limited (UK) · Kurucu / Sahibi</h3><p>Perakende satış, yazılım–oyun geliştirme ve mimari çizim. 2026: Anthropic’in Claude for Startups programına kabul edildi.</p></div>' +
+      '<div class="it" data-a="up" style="--d:.26s"><div class="d">26/07/2025 — 01/09/2025</div><h3>Betemu Mimarlık · Stajyer (MİM 414)</h3><p>Ofis stajı: avan proje taslakları, ruhsat projesi çizimleri, belediye–mimar süreçleri.</p></div>' +
+      '<div class="it" data-a="up" style="--d:.34s"><div class="d">01/07/2024 — 05/08/2024</div><h3>Alperen Türkmen İnşaat · Stajyer (MİM 316)</h3><p>Şantiye stajı: kaba ve ince yapı imalatları, aplikasyon, malzeme ve iş programı.</p></div>' +
+      '<div class="it" data-a="up" style="--d:.42s"><div class="d">01/07/2023 — 01/08/2023</div><h3>Cenk Doğan Mimarlık · Stajyer (MİM 213)</h3><p>Mimari alan araştırması: yapıların sahada incelenmesi ve raporlanması.</p></div>' +
       '</div></div>' +
       '<div class="colR edu"><div class="lbl" data-a="left">03 — Eğitim</div><h2 data-a="up">Akademik</h2>' +
-      '<div class="it" data-a="up" style="--d:.15s"><div class="lbl">04/2027 · Kabul alındı</div><h4>RWTH Aachen University</h4><p>M.Sc. Architecture · 2027 yaz döneminde başlıyor</p></div>' +
-      '<div class="it" data-a="up" style="--d:.22s"><div class="lbl mute">06/2026 · Diploma</div><h4>Akdeniz Üniversitesi</h4><p>Mimarlık Bölümü · lisans</p></div>' +
-      '<div class="it" data-a="up" style="--d:.29s"><div class="lbl mute">Liderlik</div><h4>MOLA — Mimari Oluşum Atölyesi</h4><p>Topluluğun kurucusu ve yöneticisi.</p></div>' +
-      '<div class="it" data-a="up" style="--d:.36s"><div class="lbl mute">08/2025 · Katılım belgesi</div><h4>Kuşadası Mimarlar Odası</h4><p>“Kaybolanların Hafızası-2: Kuşadası Kentsel Sitinde Cengiz Bektaş’tan Günümüze”</p></div>' +
-      '<div class="it" data-a="up" style="--d:.43s"><div class="lbl mute">06/2019 · Diploma</div><h4>Muratpaşa Türk Telekom Anadolu Lisesi</h4></div>' +
+      '<div class="it" data-a="up" style="--d:.15s"><div class="lbl">04/2027 · Kabul alındı</div><h3>RWTH Aachen University</h3><p>M.Sc. Architecture · 2027 yaz döneminde başlıyor</p></div>' +
+      '<div class="it" data-a="up" style="--d:.22s"><div class="lbl mute">06/2026 · Diploma</div><h3>Akdeniz Üniversitesi</h3><p>Mimarlık Bölümü · lisans</p></div>' +
+      '<div class="it" data-a="up" style="--d:.29s"><div class="lbl mute">Liderlik</div><h3>MOLA — Mimari Oluşum Atölyesi</h3><p>Topluluğun kurucusu ve yöneticisi.</p></div>' +
+      '<div class="it" data-a="up" style="--d:.36s"><div class="lbl mute">08/2025 · Katılım belgesi</div><h3>Kuşadası Mimarlar Odası</h3><p>“Kaybolanların Hafızası-2: Kuşadası Kentsel Sitinde Cengiz Bektaş’tan Günümüze”</p></div>' +
+      '<div class="it" data-a="up" style="--d:.43s"><div class="lbl mute">06/2019 · Diploma</div><h3>Muratpaşa Türk Telekom Anadolu Lisesi</h3></div>' +
       '</div>' + foot('Eğitim & Deneyim', n),
   });
 
@@ -330,8 +341,8 @@
     return {
       cls: 'dark pv',
       html:
-        '<div class="mos n' + v.length + '">' + v.map((it, i) => (/^(axo|plan|kesit)_/.test(it.file) ? img(p, it, { a: 'zoom', d: 0.1 + i * 0.12, ovl: false, contain: true, cls: 'zoomy lightfig' }) : img(p, it, { a: 'zoom', d: 0.1 + i * 0.12, ovl: true, sh: true, cls: 'zoomy' }))).join('') + '</div>' +
-        '<div class="band"></div><div class="tl2 lbl" style="color:#fff;top:24px;left:52px;position:absolute;z-index:6;font:500 9.5px var(--f-mono);letter-spacing:.2em;text-transform:uppercase;text-shadow:0 1px 6px rgba(0,0,0,.6)"><b style="color:var(--red);font-weight:500">' + pad(pg.idx) + '</b> &nbsp; ' + esc(p.title) + ' — Görseller</div>' +
+        '<div class="mos n' + v.length + '">' + v.map((it, i) => (/^(axo|plan|kesit)_/.test(it.file) ? img(p, it, { a: 'zoom', d: 0.1 + i * 0.12, ovl: false, contain: true, zoom: true, cls: 'zoomy lightfig' }) : img(p, it, { a: 'zoom', d: 0.1 + i * 0.12, ovl: true, sh: true, zoom: true, cls: 'zoomy' }))).join('') + '</div>' +
+        '<div class="band" aria-hidden="true"></div><div class="tl2 lbl"><b>' + pad(pg.idx) + '</b> &nbsp; ' + esc(p.title) + ' — Görseller</div>' +
         '<div class="foot on-dark" style="z-index:7;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)"><span></span><span class="n" style="text-shadow:0 1px 8px rgba(0,0,0,.7)">' + pad(n) + '</span></div>',
     };
   };
@@ -419,9 +430,9 @@
         '<div class="badge" style="position:absolute;left:52px;top:54px;display:flex;align-items:center;gap:14px" data-a="down"><span class="ack"><span>ACK</span></span><span class="lbl" style="color:#EDEBE6">Mimarlık Portfolyosu · 2026</span></div>' +
         '<div class="big" data-a="up">Birlikte<br><em>çalışalım.</em></div>' +
         '<div class="cc"><div data-a="up" style="--d:.2s"><small>İsim</small><span>' + ME.name + '</span></div>' +
-        '<div data-a="up" style="--d:.28s"><small>E-posta</small><span>' + ME.mail + '</span></div>' +
-        '<div data-a="up" style="--d:.36s"><small>Web</small><span>' + ME.web + '</span></div>' +
-        '<div data-a="up" style="--d:.44s"><small>LinkedIn</small><span>in/ahmet-cem-karaca</span></div></div>' +
+        '<div data-a="up" style="--d:.28s"><small>E-posta</small><span><a href="mailto:' + ME.mail + '">' + ME.mail + '</a></span></div>' +
+        '<div data-a="up" style="--d:.36s"><small>Web</small><span><a href="https://' + ME.web + '">' + ME.web + '</a></span></div>' +
+        '<div data-a="up" style="--d:.44s"><small>LinkedIn</small><span><a href="https://www.linkedin.com/in/ahmet-cem-karaca/">in/ahmet-cem-karaca</a></span></div></div>' +
         '<div class="foot"><span>Teşekkürler</span><span class="n">' + pad(n) + '</span></div>',
     };
   };
@@ -429,13 +440,20 @@
   /* ---------- DOM kurulumu ---------- */
   const stage = $('#stage');
   const root = document.documentElement;
+  const gridHeading = document.createElement('h1');
+  gridHeading.className = 'sr-only';
+  gridHeading.textContent = 'S. Ahmet Cem Karaca — Mimarlık Portfolyosu (Genel Bakış)';
+  gridHeading.hidden = true;
+  stage.appendChild(gridHeading);
   const pws = [];
   pages.forEach((pg, i) => {
     const pw = document.createElement('div');
     pw.className = 'pw';
-    pw.dataset.n = pad(i + 1) + ' · ' + pg.title;
+    const label = pad(i + 1) + ' · ' + pg.title;
+    pw.dataset.n = label;
     pw.dataset.state = 'after';
-    pw.innerHTML = '<div class="page" data-title="' + esc(pg.title) + '"></div>';
+    pw.innerHTML = '<div class="page" data-title="' + esc(pg.title) + '"></div>' +
+      '<button type="button" class="grid-btn" hidden><span class="grid-cap">' + esc(label) + '</span></button>';
     stage.appendChild(pw);
     pws.push(pw);
   });
@@ -493,25 +511,58 @@
   }
 
   /* ---------- görsel büyütme ---------- */
-  const lb = document.createElement('div');
+  const lb = document.createElement('dialog');
   lb.className = 'lightbox';
-  lb.setAttribute('role', 'dialog');
-  lb.setAttribute('aria-modal', 'true');
-  lb.setAttribute('aria-label', 'Görsel büyütme — kapatmak için tıklayın veya Esc');
-  lb.innerHTML = '<img alt="" decoding="async"><div class="cap"></div>';
+  lb.setAttribute('aria-labelledby', 'lb-cap');
+  lb.innerHTML =
+    '<div class="lb-inner">' +
+    '<button type="button" class="lb-close" aria-label="Büyütülmüş görseli kapat">' +
+    '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg><span>Kapat</span></button>' +
+    '<img alt="" decoding="async">' +
+    '<div class="cap" id="lb-cap"></div>' +
+    '</div>';
   document.body.appendChild(lb);
-  function openLB(im) {
+  const lbClose = lb.querySelector('.lb-close');
+  let lbTrigger = null;
+  function isLBOpen() { return lb.open || lb.classList.contains('on'); }
+  function openLB(im, trigger) {
+    lbTrigger = trigger || document.activeElement;
     let s = im.getAttribute('src') || '';
     s = s.replace(/assets\/_thumbs\/([a-z0-9]+)__/, 'assets/$1/');
     const big = lb.querySelector('img');
     big.removeAttribute('src'); // yoksa yenisi inene kadar bir önceki görsel görünür
     big.src = s;
     big.alt = im.alt || '';
-    lb.querySelector('.cap').textContent = im.alt || '';
+    lb.querySelector('#lb-cap').textContent = im.alt || 'Büyütülmüş görsel';
+    stage.inert = true;
+    top.inert = true;
+    hud.inert = true;
+    if (typeof lb.showModal === 'function') {
+      if (!lb.open) lb.showModal();
+    } else {
+      lb.setAttribute('open', '');
+    }
     lb.classList.add('on');
+    lbClose.focus();
   }
-  function closeLB() { lb.classList.remove('on'); }
-  lb.addEventListener('click', closeLB);
+  function closeLB() {
+    if (!isLBOpen()) return;
+    lb.classList.remove('on');
+    if (typeof lb.close === 'function' && lb.open) lb.close();
+    else lb.removeAttribute('open');
+    stage.inert = false;
+    top.inert = false;
+    hud.inert = false;
+    const prev = lbTrigger;
+    lbTrigger = null;
+    if (prev && prev.isConnected && typeof prev.focus === 'function') prev.focus();
+  }
+  lbClose.addEventListener('click', closeLB);
+  lb.addEventListener('click', (e) => { if (e.target === lb) closeLB(); });
+  lb.addEventListener('cancel', (e) => { e.preventDefault(); closeLB(); });
+  lb.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') { e.preventDefault(); lbClose.focus(); }
+  });
 
   /* ---------- gezinme ---------- */
   let cur = 0, mode = PRINT ? 'print' : 'present', dir = 'next';
@@ -521,10 +572,16 @@
   function setStates(prev) {
     pws.forEach((pw, i) => {
       const pg = pw.firstElementChild;
+      const gbtn = pw.querySelector('.grid-btn');
       let st = i < cur ? 'before' : i > cur ? 'after' : 'active';
       if (i === prev && prev !== cur) st = 'leaving';
       pw.dataset.state = mode === 'present' ? st : 'active';
       pw.classList.toggle('cur', i === cur);
+      pw.inert = mode === 'present' && i !== cur;
+      if (gbtn) {
+        if (i === cur) gbtn.setAttribute('aria-current', 'true');
+        else gbtn.removeAttribute('aria-current');
+      }
       if (mode === 'present') { const was = pg.classList.contains('is-active'); pg.classList.toggle('is-active', i === cur); if (i === cur && !was) countUp(pg); }
       else pg.classList.add('is-active');
     });
@@ -540,25 +597,40 @@
     void pws[i].offsetWidth; // yeni kurulan sayfa bir kez başlangıç hâlinde stillenmeli, yoksa giriş animasyonu oynamaz
     setStates(prev);
     if (mode === 'present') warm(i);
+    if (mode === 'present' && isNarrow()) window.scrollTo(0, 0);
     if (prev !== cur) setTimeout(() => { pws.forEach((pw, k) => { if (pw.dataset.state === 'leaving') pw.dataset.state = k < cur ? 'before' : 'after'; }); }, 1000);
     updateHUD();
     history.replaceState(null, '', '#' + (cur + 1));
   }
 
   /* ---------- ölçekleme ---------- */
+  function isNarrow() { return !PRINT && mode !== 'print' && root.clientWidth < 900; }
   function fit() {
     const W = root.clientWidth, H = window.innerHeight; // clientWidth kaydırma çubuğunu saymaz; innerWidth ile ızgara bir sütun eksik diziliyordu
+    const narrow = isNarrow();
     if (mode === 'present') {
-      const s = Math.min((W - 24) / 1123, (H - 24) / 794);
-      root.style.setProperty('--s', s.toFixed(4));
-      pws.forEach((pw) => { pw.style.width = ''; pw.style.height = ''; });
+      if (narrow) {
+        root.style.setProperty('--s', '1');
+        pws.forEach((pw) => { pw.style.width = ''; pw.style.height = ''; });
+      } else {
+        const s = Math.min((W - 24) / 1123, (H - 24) / 794);
+        root.style.setProperty('--s', s.toFixed(4));
+        pws.forEach((pw) => { pw.style.width = ''; pw.style.height = ''; });
+      }
     } else if (mode === 'scroll') {
-      const s = Math.min(1.25, (W - 40) / 1123);
-      root.style.setProperty('--s', s.toFixed(4));
-      pws.forEach((pw) => { pw.style.width = 1123 * s + 'px'; pw.style.height = 794 * s + 'px'; });
+      if (narrow) {
+        root.style.setProperty('--s', '1');
+        pws.forEach((pw) => { pw.style.width = ''; pw.style.height = ''; });
+      } else {
+        const s = Math.min(1.25, (W - 40) / 1123);
+        root.style.setProperty('--s', s.toFixed(4));
+        pws.forEach((pw) => { pw.style.width = 1123 * s + 'px'; pw.style.height = 794 * s + 'px'; });
+      }
     } else if (mode === 'grid') {
-      const cols = W < 700 ? 2 : W < 1100 ? 3 : 4;
-      const s = Math.min(0.42, (W - 66 - (cols - 1) * 22) / cols / 1123); // 64 dolgu + 2 px pay: yuvarlama son sütunu alt satıra atmasın
+      const cols = W < 520 ? 1 : W < 900 ? 2 : W < 1100 ? 3 : 4;
+      const padX = W < 900 ? 32 : 66;
+      const gapX = W < 900 ? 16 : 22;
+      const s = Math.min(0.42, (W - padX - (cols - 1) * gapX) / cols / 1123); // yuvarlama son sütunu alt satıra atmasın
       root.style.setProperty('--s', s.toFixed(4));
       pws.forEach((pw) => { pw.style.width = 1123 * s + 'px'; pw.style.height = 794 * s + 'px'; });
     } else if (mode === 'print') {
@@ -567,65 +639,114 @@
   }
 
   /* ---------- HUD ---------- */
-  const hud = document.createElement('div');
-  hud.className = 'hud';
   const I = {
-    prev: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
-    next: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
-    grid: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></svg>',
-    scroll: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
-    play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
-    pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
-    full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
-    pdf: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
-    pres: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="1"/><path d="M8 21h8M12 17v4"/></svg>',
+    prev: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    next: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+    grid: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></svg>',
+    scroll: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
+    play: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
+    pause: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
+    keys: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/></svg>',
+    full: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    pdf: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+    pres: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="1"/><path d="M8 21h8M12 17v4"/></svg>',
+    more: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   };
-  hud.innerHTML =
-    '<div class="bar-hud">' +
-    '<button id="b-prev" title="Önceki (←)" aria-label="Önceki sayfa">' + I.prev + '</button>' +
-    '<div class="pos" id="pos"></div>' +
-    '<button id="b-next" title="Sonraki (→)" aria-label="Sonraki sayfa">' + I.next + '</button><span class="sep opt"></span>' +
-    '<button id="b-pres" class="opt on" title="Sunum modu">' + I.pres + 'Sunum</button>' +
-    '<button id="b-scroll" class="opt" title="Kaydırmalı görünüm (S)">' + I.scroll + 'Kaydır</button>' +
-    '<button id="b-grid" class="opt" title="Genel bakış (G)">' + I.grid + 'Izgara</button><span class="sep opt"></span>' +
-    '<button id="b-play" class="opt" title="Otomatik oynat (P)">' + I.play + '<span>Oynat</span></button>' +
-    '<button id="b-full" class="opt" title="Tam ekran (F)" aria-label="Tam ekran">' + I.full + '</button>' +
-    '<a id="b-pdf" href="' + esc(BASE + (D.pdf || 'Ahmet_Cem_Karaca_Portfolyo.pdf')) + '" target="_blank" rel="noopener" title="Hazır PDF’i yeni sekmede aç">' + I.pdf + 'PDF</a></div>';
-  document.body.appendChild(hud);
-  const top = document.createElement('div');
+  const top = document.createElement('header');
   top.className = 'topbar';
-  top.innerHTML = '<a class="brand" href="/" title="ackaraca.me ana sayfa"><span class="ack"><span>ACK</span></span><span>' + ME.name + ' · Portfolyo</span></a><div id="ttl"></div>';
-  document.body.appendChild(top);
-  const prog = document.createElement('div'); prog.className = 'prog'; document.body.appendChild(prog);
-  const toast = document.createElement('div'); toast.className = 'toast'; document.body.appendChild(toast);
-  const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = window.matchMedia('(pointer: coarse)').matches ? 'Sola / sağa kaydırarak gezin · görsele dokunarak büyüt' : '← → ile gezin · G genel bakış · F tam ekran'; document.body.appendChild(hint);
+  top.innerHTML =
+    '<a class="brand" href="/" title="ackaraca.me ana sayfa"><span class="ack"><span>ACK</span></span><span>' + ME.name + ' · Portfolyo</span></a>' +
+    '<div id="ttl"></div>' +
+    '<div class="prog" aria-hidden="true"></div>';
+  document.body.insertBefore(top, stage);
+  const prog = top.querySelector('.prog');
+
+  const hud = document.createElement('nav');
+  hud.className = 'hud';
+  hud.setAttribute('aria-label', 'Slayt gezinme çubuğu');
+  hud.innerHTML =
+    '<div id="slide-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>' +
+    '<div class="toast" role="status" aria-live="polite"></div>' +
+    '<div class="hint" aria-hidden="true"></div>' +
+    '<div class="bar-hud">' +
+    '<button type="button" id="b-prev" title="Önceki (←)" aria-label="Önceki sayfa">' + I.prev + '</button>' +
+    '<div class="pos" id="pos"></div>' +
+    '<button type="button" id="b-next" title="Sonraki (→)" aria-label="Sonraki sayfa">' + I.next + '</button>' +
+    '<button type="button" id="b-more" aria-expanded="false" aria-controls="hud-menu" aria-haspopup="true">' + I.more + '<span>Menü</span></button>' +
+    '<div class="hud-menu" id="hud-menu">' +
+    '<span class="sep" aria-hidden="true"></span>' +
+    '<button type="button" id="b-pres" class="on" aria-pressed="true" title="Sunum modu">' + I.pres + 'Sunum</button>' +
+    '<button type="button" id="b-scroll" aria-pressed="false" title="Kaydırmalı görünüm (Alt+S)">' + I.scroll + 'Kaydır</button>' +
+    '<button type="button" id="b-grid" aria-pressed="false" title="Genel bakış (Alt+G)">' + I.grid + 'Izgara</button>' +
+    '<span class="sep" aria-hidden="true"></span>' +
+    '<button type="button" id="b-play" aria-pressed="false" title="Otomatik oynat (Alt+P)">' + I.play + '<span>Oynat</span></button>' +
+    '<button type="button" id="b-keys" aria-pressed="false" title="Tek tuşlu kısayolları aç/kapat (G, S, F, P)">' + I.keys + '<span>Kısayollar</span></button>' +
+    '<button type="button" id="b-full" aria-pressed="false" title="Tam ekran (Alt+F)" aria-label="Tam ekran">' + I.full + '<span class="m-lbl">Tam ekran</span></button>' +
+    '<a id="b-pdf" href="' + esc(BASE + (D.pdf || 'Ahmet_Cem_Karaca_Portfolyo.pdf')) + '" target="_blank" rel="noopener" title="Hazır PDF’i yeni sekmede aç">' + I.pdf + 'PDF</a>' +
+    '</div></div>';
+  stage.insertAdjacentElement('afterend', hud);
+  const slideStatus = $('#slide-status', hud);
+  const toast = $('.toast', hud);
+  const hint = $('.hint', hud);
+  hint.textContent = window.matchMedia('(pointer: coarse)').matches ? 'Sola / sağa kaydırarak gezin · görsele dokunarak büyüt' : '← → ile gezin · Alt+G ızgara · Alt+F tam ekran';
   setTimeout(() => hint.classList.add('hide'), 5000);
 
-  toast.setAttribute('role', 'status');
+  let shortcutsOn = false;
+  let menuOpen = false;
+  function setMenuOpen(open) {
+    menuOpen = !!open;
+    hud.classList.toggle('menu-open', menuOpen);
+    $('#b-more').setAttribute('aria-expanded', String(menuOpen));
+    if (menuOpen) wake();
+  }
+
   let sayT;
   function say(m, ms) { toast.textContent = m; toast.classList.add('show'); clearTimeout(sayT); sayT = setTimeout(() => toast.classList.remove('show'), ms || 3500); }
   function updateHUD() {
-    $('#pos').innerHTML = '<b>' + pad(cur + 1) + '</b> / ' + pad(TOTAL) + ' &nbsp; ' + esc(pages[cur].title);
+    $('#pos').innerHTML = '<b>' + pad(cur + 1) + '</b> / ' + pad(TOTAL) + '<span class="pos-t"> &nbsp; ' + esc(pages[cur].title) + '</span>';
     $('#ttl').textContent = pages[cur].title;
+    slideStatus.textContent = 'Slayt ' + (cur + 1) + ' / ' + TOTAL + ': ' + pages[cur].title;
     prog.style.width = (((cur + 1) / TOTAL) * 100).toFixed(2) + '%';
   }
   let hideT;
-  function wake() { hud.classList.remove('hide'); top.classList.remove('hide'); clearTimeout(hideT); if (mode === 'present') hideT = setTimeout(() => { if (hud.querySelector(':focus-visible')) { wake(); return; } hud.classList.add('hide'); top.classList.add('hide'); }, 3200); }
+  function wake() {
+    hud.classList.remove('hide');
+    top.classList.remove('hide');
+    clearTimeout(hideT);
+    if (mode === 'present') {
+      hideT = setTimeout(() => {
+        if (hud.matches(':focus-within') || top.matches(':focus-within') || menuOpen || isNarrow()) { wake(); return; }
+        hud.classList.add('hide');
+        top.classList.add('hide');
+      }, 3200);
+    }
+  }
   hud.addEventListener('focusin', wake);
+  top.addEventListener('focusin', wake);
   ['mousemove', 'touchstart', 'keydown'].forEach((e) => window.addEventListener(e, wake, { passive: true }));
 
   /* ---------- mod ---------- */
   function setMode(m) {
+    setMenuOpen(false);
     if (m === mode) return;
     mode = m;
     body.dataset.mode = root.dataset.mode = m;
-    ['pres', 'scroll', 'grid'].forEach((k) => $('#b-' + k).classList.toggle('on', (k === 'pres' ? 'present' : k) === m));
+    ['pres', 'scroll', 'grid'].forEach((k) => {
+      const active = (k === 'pres' ? 'present' : k) === m;
+      const btn = $('#b-' + k);
+      btn.classList.toggle('on', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
     if (m !== 'present') { stopPlay(); hud.classList.remove('hide'); top.classList.remove('hide'); }
-    // Izgarada her sayfa tek bir düğme gibi davranır; içindeki bağlantılar odak almaz.
+    // Izgarada her sayfa açık etiketli bir düğme ile temsil edilir; ölçeklenmiş önizleme erişilebilirlik ağacından gizlenir.
+    gridHeading.hidden = m !== 'grid';
     pws.forEach((pw) => {
-      pw.firstElementChild.inert = m === 'grid';
-      if (m === 'grid') { pw.tabIndex = 0; pw.setAttribute('role', 'button'); pw.setAttribute('aria-label', pw.dataset.n); }
-      else { pw.removeAttribute('tabindex'); pw.removeAttribute('role'); pw.removeAttribute('aria-label'); }
+      const pg = pw.firstElementChild;
+      const gbtn = pw.querySelector('.grid-btn');
+      pg.inert = m === 'grid';
+      if (m === 'grid') pg.setAttribute('aria-hidden', 'true');
+      else pg.removeAttribute('aria-hidden');
+      if (gbtn) gbtn.hidden = m !== 'grid';
     });
     fit(); setStates(-1);
     if (m === 'present') { if (io) io.disconnect(); } else watch();
@@ -641,42 +762,80 @@
 
   /* ---------- oynat ---------- */
   let playT = null;
-  function stopPlay() { if (playT) { clearInterval(playT); playT = null; $('#b-play').classList.remove('on'); $('#b-play').innerHTML = I.play + '<span>Oynat</span>'; } }
+  function stopPlay() {
+    if (playT) {
+      clearInterval(playT);
+      playT = null;
+      const b = $('#b-play');
+      b.classList.remove('on');
+      b.setAttribute('aria-pressed', 'false');
+      b.innerHTML = I.play + '<span>Oynat</span>';
+    }
+  }
   function startPlay() {
     if (mode !== 'present') setMode('present');
-    $('#b-play').classList.add('on'); $('#b-play').innerHTML = I.pause + '<span>Durdur</span>';
+    const b = $('#b-play');
+    b.classList.add('on');
+    b.setAttribute('aria-pressed', 'true');
+    b.innerHTML = I.pause + '<span>Durdur</span>';
     playT = setInterval(() => { if (cur >= TOTAL - 1) { stopPlay(); return; } go(cur + 1); }, 6500);
   }
 
   /* ---------- olaylar ---------- */
   $('#b-prev').onclick = () => { stopPlay(); go(cur - 1); };
   $('#b-next').onclick = () => { stopPlay(); go(cur + 1); };
+  $('#b-more').onclick = () => setMenuOpen(!menuOpen);
   $('#b-pres').onclick = () => setMode('present');
   $('#b-scroll').onclick = () => setMode('scroll');
   $('#b-grid').onclick = () => setMode(mode === 'grid' ? 'present' : 'grid');
-  $('#b-play').onclick = () => (playT ? stopPlay() : startPlay());
-  $('#b-full').onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); else document.exitFullscreen(); };
+  $('#b-play').onclick = () => { setMenuOpen(false); if (playT) stopPlay(); else startPlay(); };
+  $('#b-keys').onclick = () => {
+    shortcutsOn = !shortcutsOn;
+    const b = $('#b-keys');
+    b.classList.toggle('on', shortcutsOn);
+    b.setAttribute('aria-pressed', String(shortcutsOn));
+    say(shortcutsOn ? 'Tek tuşlu kısayollar açıldı (G, S, F, P).' : 'Tek tuşlu kısayollar kapatıldı (Alt+G, Alt+S, Alt+F, Alt+P kullanılabilir).');
+  };
+  $('#b-full').onclick = () => { setMenuOpen(false); if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); else document.exitFullscreen(); };
+  document.addEventListener('fullscreenchange', () => {
+    const active = !!document.fullscreenElement;
+    const b = $('#b-full');
+    b.classList.toggle('on', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
+  document.addEventListener('click', (e) => {
+    if (menuOpen && !e.target.closest('#hud-menu') && !e.target.closest('#b-more')) setMenuOpen(false);
+  });
   // Bağlantının kendisi açar: gecikmeli window.open açılır pencere engelleyicisine takılıyordu.
-  $('#b-pdf').onclick = () => say('Hazır PDF açılıyor. Kendiniz üretmek için: Yazdır → “PDF olarak kaydet”, kenar boşluğu: Yok, arka plan grafikleri: Açık.', 5200);
+  $('#b-pdf').onclick = () => { setMenuOpen(false); say('Hazır PDF açılıyor. Kendiniz üretmek için: Yazdır → “PDF olarak kaydet”, kenar boşluğu: Yok, arka plan grafikleri: Açık.', 5200); };
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey) return;
     const k = e.key;
-    if (lb.classList.contains('on')) { if (k === 'Escape') closeLB(); return; } // büyütme açıkken arkadaki sayfa çevrilmesin
+    if (isLBOpen()) { if (k === 'Escape') closeLB(); return; } // büyütme açıkken arkadaki sayfa çevrilmesin
+    if (k === 'Escape' && menuOpen) { setMenuOpen(false); $('#b-more').focus(); return; }
     const onControl = e.target.closest && e.target.closest('button,a,[role=button]');
-    if (onControl && (k === ' ' || k === 'Enter')) { if (e.target.classList.contains('pw')) { e.preventDefault(); e.target.click(); } return; } // odaklı düğme kendi işini yapsın
-    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'ArrowDown') { if (mode === 'present') { e.preventDefault(); stopPlay(); go(cur + 1); } }
-    else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'ArrowUp') { if (mode === 'present') { e.preventDefault(); stopPlay(); go(cur - 1); } }
+    if (onControl && (k === ' ' || k === 'Enter')) return; // odaklı düğme kendi işini yapsın
+    const kl = k.toLowerCase();
+    if (e.altKey) {
+      if (kl === 'g') { e.preventDefault(); setMode(mode === 'grid' ? 'present' : 'grid'); }
+      else if (kl === 's') { e.preventDefault(); setMode(mode === 'scroll' ? 'present' : 'scroll'); }
+      else if (kl === 'f') { e.preventDefault(); $('#b-full').click(); }
+      else if (kl === 'p') { e.preventDefault(); $('#b-play').click(); }
+      return;
+    }
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'ArrowDown') { if (mode === 'present' && !isNarrow()) { e.preventDefault(); stopPlay(); go(cur + 1); } else if (mode === 'present' && (k === 'ArrowRight' || k === 'PageDown')) { e.preventDefault(); stopPlay(); go(cur + 1); } }
+    else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'ArrowUp') { if (mode === 'present' && !isNarrow()) { e.preventDefault(); stopPlay(); go(cur - 1); } else if (mode === 'present' && (k === 'ArrowLeft' || k === 'PageUp')) { e.preventDefault(); stopPlay(); go(cur - 1); } }
     else if (k === 'Home') { if (mode === 'present') go(0); else window.scrollTo(0, 0); }
     else if (k === 'End') { if (mode === 'present') go(TOTAL - 1); else window.scrollTo(0, 1e9); }
-    else if (k === 'g' || k === 'G') setMode(mode === 'grid' ? 'present' : 'grid');
-    else if (k === 's' || k === 'S') setMode(mode === 'scroll' ? 'present' : 'scroll');
-    else if (k === 'f' || k === 'F') $('#b-full').click();
-    else if (k === 'p' || k === 'P') $('#b-play').click();
-    else if (k === 'Escape') { if (lb.classList.contains('on')) closeLB(); else if (mode !== 'present') setMode('present'); }
+    else if (shortcutsOn && kl === 'g') setMode(mode === 'grid' ? 'present' : 'grid');
+    else if (shortcutsOn && kl === 's') setMode(mode === 'scroll' ? 'present' : 'scroll');
+    else if (shortcutsOn && kl === 'f') $('#b-full').click();
+    else if (shortcutsOn && kl === 'p') $('#b-play').click();
+    else if (k === 'Escape') { if (mode !== 'present') setMode('present'); }
   });
   let wheelLock = 0, wheelLast = 0;
   window.addEventListener('wheel', (e) => {
-    if (mode !== 'present' || lb.classList.contains('on')) return;
+    if (mode !== 'present' || isLBOpen() || isNarrow()) return;
     const t = Date.now(), fresh = t - wheelLast > 180; wheelLast = t;
     // Dokunmatik yüzey parmak kalktıktan sonra da kaydırma gönderir; yalnızca yeni bir hareket (ya da uzun süren tek hareket) sayfa çevirir.
     if (Math.abs(e.deltaY) < 20 || t - wheelLock < (fresh ? 450 : 1500)) return;
@@ -685,12 +844,24 @@
   let tx = null, ty = 0;
   // İki parmak (yakınlaştırma) ve dikey kaydırma sayfa çevirmez.
   window.addEventListener('touchstart', (e) => { tx = e.touches.length === 1 ? e.touches[0].clientX : null; ty = e.touches[0].clientY; }, { passive: true });
-  window.addEventListener('touchend', (e) => { if (tx == null || mode !== 'present' || lb.classList.contains('on')) return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { stopPlay(); go(cur + (dx < 0 ? 1 : -1)); } tx = null; }, { passive: true });
+  window.addEventListener('touchend', (e) => { if (tx == null || mode !== 'present' || isLBOpen()) return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { stopPlay(); go(cur + (dx < 0 ? 1 : -1)); } tx = null; }, { passive: true });
   stage.addEventListener('click', (e) => {
-    if (mode !== 'present' || e.target.closest('[data-go]') || e.target.closest('a')) return;
-    const fi = e.target.closest('.pc .fig, .pd .fig, .pv .fig, .hp .fig, .proc .fig, .ph .bg');
-    const imE = e.target.closest('.fig') && e.target.closest('.fig').querySelector('img');
-    if (fi && imE && imE.getAttribute('src')) { openLB(imE); return; }
+    const mbtn = e.target.closest('.cover-motion-btn');
+    if (mbtn) {
+      const cov = mbtn.closest('.cover');
+      const paused = cov.classList.toggle('motion-paused');
+      mbtn.setAttribute('aria-pressed', String(paused));
+      mbtn.innerHTML = (paused ? I.play : I.pause) + '<span>' + (paused ? 'Hareketi oynat' : 'Hareketi duraklat') + '</span>';
+      say(paused ? 'Kapak arka plan hareketi duraklatıldı.' : 'Kapak arka plan hareketi yeniden başlatıldı.');
+      return;
+    }
+    const zbtn = e.target.closest('button.fig');
+    if (zbtn && mode !== 'grid') {
+      const imE = zbtn.querySelector('img');
+      if (imE && imE.getAttribute('src')) openLB(imE, zbtn);
+      return;
+    }
+    if (mode !== 'present' || isNarrow() || e.target.closest('button, a, [data-go]')) return;
     const r = stage.getBoundingClientRect();
     stopPlay(); go(cur + (e.clientX > r.width / 2 ? 1 : -1));
   });
