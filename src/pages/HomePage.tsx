@@ -49,6 +49,7 @@ const copy = {
     terms: 'Koşullar',
     cornerMenus: 'Site menüsü',
     classic: 'Klasik siteye geç',
+    classicShort: 'Klasik',
     lookLeft: 'Sol duvara bak',
     lookRight: 'Sağ duvara bak',
     kicker: 'Portfolyo',
@@ -103,6 +104,7 @@ const copy = {
     terms: 'Terms',
     cornerMenus: 'Site menu',
     classic: 'Classic site',
+    classicShort: 'Classic',
     lookLeft: 'Look at the left wall',
     lookRight: 'Look at the right wall',
     kicker: 'Portfolio',
@@ -558,8 +560,12 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
             <button type="button" className="corridor-chip" onClick={() => setIndexOpen((open) => !open)} aria-expanded={indexOpen || fallback} aria-controls="corridor-index">
               {t.index}<sup>{entries.length}</sup>
             </button>
-            <Link href="/contact" className="corridor-chip">{t.contact}</Link>
-            <Link href="/classic" className="corridor-chip corridor-chip--solid">{t.classic}<ArrowUpRight aria-hidden="true" /></Link>
+            <Link href="/contact" className="corridor-chip corridor-chip--contact">{t.contact}</Link>
+            <Link href="/classic" className="corridor-chip corridor-chip--solid">
+              <span className="corridor-chip__label-full">{t.classic}</span>
+              <span className="corridor-chip__label-short">{t.classicShort}</span>
+              <ArrowUpRight aria-hidden="true" />
+            </Link>
           </nav>
         </header>
 
@@ -642,6 +648,11 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
               </li>
             ))}
           </ol>
+          <div className="corridor-index__footer">
+            <Link href="/contact" className="corridor-chip" onClick={() => setIndexOpen(false)}>
+              {t.contact}<ArrowUpRight aria-hidden="true" />
+            </Link>
+          </div>
         </nav>
 
         <AnimatePresence>

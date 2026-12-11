@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Router } from 'wouter';
 import { AppPreferencesProvider } from '../../context/AppPreferences';
@@ -26,6 +26,29 @@ describe('SiteHeader locale-aware navigation', () => {
     const menuButton = screen.getByRole('button', { name: 'Open menu' });
     await user.click(menuButton);
     fireEvent.keyDown(document, { key: 'Escape' });
+    expect(menuButton).toHaveFocus();
+  });
+
+  it('renders the 3D view link inside #mobile-navigation and includes it in the focus trap', async () => {
+    const user = userEvent.setup();
+    renderEnglishHeader();
+    const menuButton = screen.getByRole('button', { name: 'Open menu' });
+    await user.click(menuButton);
+
+    const dialog = screen.getByRole('dialog', { name: 'Mobile navigation' });
+    const links = within(dialog).getAllByRole('link');
+    expect(links).toHaveLength(6);
+
+    const corridorLink = within(dialog).getByRole('link', { name: /3D view/i });
+    expect(corridorLink).toHaveAttribute('href', '/en/');
+
+    // Shift+Tab from the menu button wraps to the last focusable item (the 3D view link).
+    menuButton.focus();
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(corridorLink).toHaveFocus();
+
+    // Tab from the 3D view link wraps back to the menu button.
+    fireEvent.keyDown(document, { key: 'Tab' });
     expect(menuButton).toHaveFocus();
   });
 });
