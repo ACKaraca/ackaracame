@@ -240,8 +240,16 @@ export const panelTexture = (art: PanelArt, onRedraw?: () => void) => {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   // Web fonts may still be loading on first paint; redraw once they are ready.
-  if (art.kind !== 'image') {
-    void document.fonts?.ready.then(() => {
+  if (art.kind !== 'image' && document.fonts && document.fonts.status !== 'loaded') {
+    let disposed = false;
+    const onDispose = () => {
+      disposed = true;
+      texture.removeEventListener('dispose', onDispose);
+    };
+    texture.addEventListener('dispose', onDispose);
+    void document.fonts.ready.then(() => {
+      texture.removeEventListener('dispose', onDispose);
+      if (disposed) return;
       drawPanel(canvas, art);
       texture.needsUpdate = true;
       onRedraw?.();

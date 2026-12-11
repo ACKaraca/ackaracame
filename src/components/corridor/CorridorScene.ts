@@ -3,7 +3,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { CAMERA_START, DENSE_SPACING, SPACING, corridorLayout, easeInOutCubic, flightSeconds, type CorridorLayout, type Placement, type Surface } from './corridorLayout';
+import {
+  CAMERA_START, DENSE_SPACING, FOG_FAR, HYDRATE_RANGE, SPACING, corridorLayout, easeInOutCubic, flightSeconds,
+  isWithinHydrationRange, type CorridorLayout, type Placement, type Surface,
+} from './corridorLayout';
 import {
   CELL, HALF_HEIGHT, HALF_WIDTH, branchCurve, buildShell, createFrame, frameAt, mainCurve, panelTexture, placement, sharedHaloTexture,
   type Hole, type PanelArt,
@@ -74,6 +77,9 @@ interface Pose { position: THREE.Vector3; quaternion: THREE.Quaternion }
 
 interface Panel {
   index: number;
+  distance: number;
+  hydrated: boolean;
+  hydrate: () => void;
   mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   halo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   base: Float32Array;
@@ -100,6 +106,7 @@ interface Corridor {
   progress: number;
   target: number;
   flight: { from: number; to: number; start: number; duration: number } | null;
+  disposed: boolean;
 }
 
 const themeColors = (dark: boolean) => ({
@@ -133,7 +140,7 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 160);
   let colors = themeColors(options.dark);
   scene.background = colors.background;
-  scene.fog = new THREE.Fog(colors.background, 14, 78);
+  scene.fog = new THREE.Fog(colors.background, 14, FOG_FAR);
 
   const lineMaterial = new THREE.LineBasicMaterial({ color: colors.line, transparent: true, opacity: colors.lineOpacity });
   // Inward-facing opaque shell: hides the outside from within, and turns see-through when a
@@ -161,8 +168,25 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
     previous = performance.now();
     frameId = requestAnimationFrame(tickRef);
   };
+  let sceneDisposed = false;
 
-  const makePanel = (art: PanelArt, image: string | undefined, surface: Surface, distance: number, curve: THREE.Curve<THREE.Vector3>, index: number) => {
+  const hydrateNear = (corridor: Corridor, cameraDistance: number) => {
+    for (const panel of corridor.panels) {
+      if (!panel.hydrated && isWithinHydrationRange(panel.distance, cameraDistance, HYDRATE_RANGE)) {
+        panel.hydrate();
+      }
+    }
+  };
+
+  const makePanel = (
+    art: PanelArt,
+    image: string | undefined,
+    surface: Surface,
+    distance: number,
+    curve: THREE.Curve<THREE.Vector3>,
+    index: number,
+    isDisposed: () => boolean,
+  ) => {
     const onWall = surface === 'left' || surface === 'right';
     const maxWidth = surface === 'end' ? 6.6 : onWall ? 6.4 : 5.6;
     const maxHeight = surface === 'end' ? 4 : onWall ? 4.2 : 3.4;
@@ -170,22 +194,8 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
     const height = width / art.aspect;
     const place = placement(frameAt(curve, distance), surface, height);
     const geometry = own(new THREE.PlaneGeometry(width, height, 32, 1));
-    const material = own(new THREE.MeshBasicMaterial({ map: own(panelTexture(art, wake)), side: THREE.DoubleSide }));
+    const material = own(new THREE.MeshBasicMaterial({ map: null, side: THREE.DoubleSide }));
     material.color.setScalar(REST_TONE);
-    if (image) {
-      loader.load(image, (texture) => {
-        if (disposed) {
-          texture.dispose();
-          return;
-        }
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = 8;
-        material.map?.dispose();
-        material.map = own(texture);
-        material.needsUpdate = true;
-        wake();
-      });
-    }
     const mesh = new THREE.Mesh(geometry, material);
     const right = new THREE.Vector3().crossVectors(place.up, place.normal).normalize();
     const rotation = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, place.up, place.normal));
@@ -199,7 +209,31 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
     halo.quaternion.copy(rotation);
     halo.position.copy(place.center).addScaledVector(place.normal, -0.12);
     const panel: Panel = {
-      index, mesh, halo, base: Float32Array.from(geometry.getAttribute('position').array), width, height,
+      index, distance, hydrated: false,
+      hydrate: () => {
+        if (panel.hydrated || isDisposed()) return;
+        panel.hydrated = true;
+        material.map = own(panelTexture(art, wake));
+        material.needsUpdate = true;
+        if (image) {
+          loader.load(image, (texture) => {
+            if (isDisposed()) {
+              texture.dispose();
+              return;
+            }
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.anisotropy = 8;
+            if (material.map) {
+              material.map.dispose();
+              disposables.delete(material.map);
+            }
+            material.map = own(texture);
+            material.needsUpdate = true;
+            wake();
+          });
+        }
+      },
+      mesh, halo, base: Float32Array.from(geometry.getAttribute('position').array), width, height,
       home: place.center.clone(), normal: place.normal, up: place.up, right, bend: 0, appliedBend: 0, glow: 0, slide: 0, slideTarget: 0,
     };
     return panel;
@@ -207,14 +241,16 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
 
   const buildCorridor = (curve: THREE.Curve<THREE.Vector3>, layout: CorridorLayout, items: CorridorSceneItem[]): Corridor => {
     const group = new THREE.Group();
-    const panels = items.map((item, index) => makePanel(item, item.image, layout.surfaces[index]!, layout.itemDistance[index]!, curve, index));
+    let corridorRef: Corridor | null = null;
+    const isDisposed = () => sceneDisposed || Boolean(corridorRef?.disposed);
+    const panels = items.map((item, index) => makePanel(item, item.image, layout.surfaces[index]!, layout.itemDistance[index]!, curve, index, isDisposed));
     const extras: Panel[] = [];
     let overhead = 0;
     items.forEach((item, index) => {
       const distance = layout.itemDistance[index]! + layout.spacing / 2;
       if (!item.extra || index >= items.length - 1) return;
       const surface: Surface = overhead++ % 2 === 0 ? 'ceiling' : 'floor';
-      extras.push(makePanel({ ...item, kind: 'image', aspect: item.extra.aspect }, item.extra.image, surface, distance, curve, index));
+      extras.push(makePanel({ ...item, kind: 'image', aspect: item.extra.aspect }, item.extra.image, surface, distance, curve, index, isDisposed));
     });
 
     const holes: Hole[] = [];
@@ -241,12 +277,16 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
       const info = doorInfo.get(key);
       if (info) doors.set(key, { group: piece, ...info });
     });
-    [...panels, ...extras].forEach((panel) => group.add(panel.halo, panel.mesh));
+    const allPanels = [...panels, ...extras];
+    allPanels.forEach((panel) => group.add(panel.halo, panel.mesh));
     scene.add(group);
-    return {
-      curve, layout, group, panels: [...panels, ...extras], pickables: [...panels, ...extras].map((panel) => panel.mesh), doors,
-      progress: 0, target: 0, flight: null,
+    const corridor: Corridor = {
+      curve, layout, group, panels: allPanels, pickables: allPanels.map((panel) => panel.mesh), doors,
+      progress: 0, target: 0, flight: null, disposed: false,
     };
+    corridorRef = corridor;
+    hydrateNear(corridor, CAMERA_START);
+    return corridor;
   };
 
   const placementOf = (items: CorridorSceneItem[]) => (index: number) => items[index]?.placement ?? 'wall';
@@ -576,6 +616,7 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
       if (Math.abs(lookAt.value - lookAt.target) < STATE_EPS) lookAt.value = lookAt.target;
       else dirty = true;
     }
+    hydrateNear(active, walkDistance(active));
 
     const pose = mode === 'dive' && diveTarget !== null ? focusPose(active, diveTarget, true)
       : mode === 'focus' && focused !== null ? focusPose(active, focused) : walkPose(active);
@@ -687,6 +728,7 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
   wake();
 
   const disposeCorridor = (corridor: Corridor) => {
+    corridor.disposed = true;
     scene.remove(corridor.group);
     corridor.group.traverse((object) => {
       if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
@@ -717,11 +759,17 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
       const to = THREE.MathUtils.clamp(next, 0, 1);
       active.target = to;
       active.flight = { from: active.progress, to, start: performance.now(), duration: flightSeconds(active.progress, to) * 1000 };
+      hydrateNear(active, CAMERA_START + to * (active.layout.cameraEnd - CAMERA_START));
       pickDirty = true;
       wake();
     },
     focus: (index) => {
       if (mode === 'transit' || (index === focused && mode === (index === null ? 'walk' : 'focus'))) return;
+      if (index !== null) {
+        const panel = active.panels[index];
+        panel?.hydrate();
+        if (panel) hydrateNear(active, panel.distance);
+      }
       startCameraFlight(index === null ? 1.1 : 1.4);
       focused = index;
       mode = index === null ? 'walk' : 'focus';
@@ -729,6 +777,7 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
       wake();
     },
     dive: (index) => {
+      active.panels[index]?.hydrate();
       startCameraFlight(1.1);
       mode = 'dive';
       diveTarget = index;
@@ -824,6 +873,9 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
     },
     dispose: () => {
       disposed = true;
+      sceneDisposed = true;
+      main.disposed = true;
+      if (branch) branch.corridor.disposed = true;
       strips.forEach((strip) => strip.dispose());
       cancelFrame();
       timers.forEach((id) => window.clearTimeout(id));
