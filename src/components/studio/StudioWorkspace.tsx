@@ -27,7 +27,9 @@ import {
   type AdminContentResult,
   type AdminInquiryCursor,
   type AdminInquiryRecord,
+  type SiteRebuildDeploymentState,
   type SiteRebuildRequest,
+  type SiteRebuildStatusResult,
 } from '../../lib/firebase/adminRepository';
 import { InboxPanel } from './InboxPanel';
 import { JournalEditor } from './JournalEditor';
@@ -61,6 +63,30 @@ const statusLabels: Record<ContentStatus, string> = {
 const emptyProjects: AdminContentResult<PortfolioProject> = { valid: [], invalid: [] };
 const emptyJournal: AdminContentResult<JournalEntry> = { valid: [], invalid: [] };
 const emptyInquiries: AdminContentResult<AdminInquiryRecord> = { valid: [], invalid: [] };
+
+const isTerminalRebuildState = (state: SiteRebuildDeploymentState): boolean => (
+  state === 'idle'
+  || state === 'active'
+  || state === 'hook-failed'
+  || state === 'deploy-failed'
+);
+
+const areRebuildStatusResultsEqual = (
+  left: SiteRebuildStatusResult | null,
+  right: SiteRebuildStatusResult,
+): boolean => (
+  left !== null
+  && left.ok === right.ok
+  && left.targetRevision === right.targetRevision
+  && left.state === right.state
+  && left.requestedRevision === right.requestedRevision
+  && left.hookAcceptedRevision === right.hookAcceptedRevision
+  && left.activeRevision === right.activeRevision
+  && left.queueStatus === right.queueStatus
+  && left.deploymentStatus === right.deploymentStatus
+  && left.failureCode === right.failureCode
+  && left.activeDeploymentId === right.activeDeploymentId
+);
 
 interface StudioWorkspaceProps {
   userEmail: string;
@@ -260,8 +286,10 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
     loading: boolean;
     error: string | null;
   }>({ result: null, loading: true, error: null });
+  const latestRebuildStatusRef = useRef(latestRebuildStatus);
   const [latestRebuildPollEpoch, setLatestRebuildPollEpoch] = useState(0);
   const latestRebuildDiscoveryUntil = useRef(0);
+  const explicitLatestRebuildRefresh = useRef(false);
   const rebuildSequence = useRef(0);
   const mobileNavigationRef = useRef<HTMLElement | null>(null);
   const mobileNavigationTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -364,6 +392,7 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
   }, []);
 
   const refreshLatestRebuildStatus = useCallback(() => {
+    explicitLatestRebuildRefresh.current = true;
     setLatestRebuildPollEpoch((current) => current + 1);
   }, []);
 
@@ -375,19 +404,37 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
   const monitoredRebuildRevision = rebuildStatus.state === 'deploying'
     ? rebuildStatus.revision
     : null;
+  const isManualRebuildMonitored = monitoredRebuildRevision !== null;
 
   useEffect(() => {
     if (monitoredRebuildRevision === null) return undefined;
     let cancelled = false;
+    let settled = false;
+    let inFlight = false;
     let timer: number | undefined;
     let consecutiveReadFailures = 0;
     const startedAt = Date.now();
+    const clearScheduledTimer = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+    const scheduleNext = (delayMs: number) => {
+      clearScheduledTimer();
+      if (cancelled || settled || document.hidden) return;
+      timer = window.setTimeout(() => void poll(), delayMs);
+    };
     const poll = async () => {
+      if (cancelled || settled || inFlight) return;
+      clearScheduledTimer();
+      inFlight = true;
       try {
         const result = await getSiteRebuildStatus(monitoredRebuildRevision);
         if (cancelled) return;
         consecutiveReadFailures = 0;
         if (result.state === 'active') {
+          settled = true;
           setRebuildStatus((current) => current.state === 'deploying'
             && current.revision === monitoredRebuildRevision
             ? {
@@ -402,6 +449,7 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
           return;
         }
         if (result.state === 'hook-failed' || result.state === 'deploy-failed') {
+          settled = true;
           setRebuildStatus((current) => current.state === 'deploying'
             && current.revision === monitoredRebuildRevision
             ? {
@@ -415,6 +463,7 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
           return;
         }
         if (Date.now() - startedAt >= 15 * 60 * 1000) {
+          settled = true;
           setRebuildStatus((current) => current.state === 'deploying'
             && current.revision === monitoredRebuildRevision
             ? {
@@ -429,6 +478,7 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
         if (cancelled) return;
         consecutiveReadFailures += 1;
         if (consecutiveReadFailures >= 3) {
+          settled = true;
           setRebuildStatus((current) => current.state === 'deploying'
             && current.revision === monitoredRebuildRevision
             ? {
@@ -439,43 +489,135 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
             : current);
           return;
         }
+      } finally {
+        inFlight = false;
       }
-      timer = window.setTimeout(() => void poll(), 5000);
+      scheduleNext(5000);
     };
-    timer = window.setTimeout(() => void poll(), 1500);
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        clearScheduledTimer();
+        return;
+      }
+      if (!cancelled && !settled && !inFlight) {
+        void poll();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    scheduleNext(1500);
     return () => {
       cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
+      clearScheduledTimer();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [monitoredRebuildRevision]);
 
   useEffect(() => {
+    if (isManualRebuildMonitored) return undefined;
     let cancelled = false;
+    let settled = false;
+    let inFlight = false;
+    let hasPolled = false;
+    let lastStateWasInProgress = false;
+    let sawInProgressDuringDiscovery = false;
+    let consecutiveReadFailures = 0;
     let timer: number | undefined;
+    const clearScheduledTimer = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+    const scheduleNext = (delayMs: number) => {
+      clearScheduledTimer();
+      if (cancelled || settled || document.hidden) return;
+      timer = window.setTimeout(() => void poll(), delayMs);
+    };
     const poll = async () => {
-      setLatestRebuildStatus((current) => ({ ...current, loading: true }));
+      if (cancelled || settled || inFlight) return;
+      clearScheduledTimer();
+      inFlight = true;
+      const isExplicitRefresh = explicitLatestRebuildRefresh.current;
+      explicitLatestRebuildRefresh.current = false;
+      const previous = latestRebuildStatusRef.current;
+      if (!previous.loading && (previous.result === null || isExplicitRefresh)) {
+        const next = { ...previous, loading: true };
+        latestRebuildStatusRef.current = next;
+        setLatestRebuildStatus(next);
+      }
       try {
         const result = await getLatestSiteRebuildStatus();
         if (cancelled) return;
-        setLatestRebuildStatus({ result, loading: false, error: null });
+        hasPolled = true;
+        consecutiveReadFailures = 0;
+        const current = latestRebuildStatusRef.current;
+        if (
+          current.loading
+          || current.error !== null
+          || !areRebuildStatusResultsEqual(current.result, result)
+        ) {
+          const next = { result, loading: false, error: null };
+          latestRebuildStatusRef.current = next;
+          setLatestRebuildStatus(next);
+        }
+        if (!isTerminalRebuildState(result.state)) {
+          lastStateWasInProgress = true;
+          sawInProgressDuringDiscovery = true;
+        } else {
+          lastStateWasInProgress = false;
+          const discoveryActive = Date.now() < latestRebuildDiscoveryUntil.current;
+          if (!discoveryActive || sawInProgressDuringDiscovery) {
+            latestRebuildDiscoveryUntil.current = 0;
+            settled = true;
+            return;
+          }
+        }
       } catch (error) {
         if (cancelled) return;
-        setLatestRebuildStatus((current) => ({
-          ...current,
-          loading: false,
-          error: readableError(error),
-        }));
+        hasPolled = true;
+        consecutiveReadFailures += 1;
+        const message = readableError(error);
+        const current = latestRebuildStatusRef.current;
+        if (current.loading || current.error !== message) {
+          const next = { ...current, loading: false, error: message };
+          latestRebuildStatusRef.current = next;
+          setLatestRebuildStatus(next);
+        }
+        if (consecutiveReadFailures >= 3) {
+          settled = true;
+          return;
+        }
+      } finally {
+        inFlight = false;
       }
-      if (cancelled) return;
+      if (cancelled || settled) return;
       const discoveryActive = Date.now() < latestRebuildDiscoveryUntil.current;
-      timer = window.setTimeout(() => void poll(), discoveryActive ? 1500 : 15_000);
+      scheduleNext(discoveryActive ? 1500 : 15_000);
     };
-    void poll();
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        clearScheduledTimer();
+        return;
+      }
+      if (cancelled || settled || inFlight) return;
+      const shouldResume = !hasPolled
+        || lastStateWasInProgress
+        || Date.now() < latestRebuildDiscoveryUntil.current
+        || (consecutiveReadFailures > 0 && consecutiveReadFailures < 3);
+      if (shouldResume) {
+        void poll();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    if (!document.hidden) {
+      void poll();
+    }
     return () => {
       cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
+      clearScheduledTimer();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [latestRebuildPollEpoch]);
+  }, [latestRebuildPollEpoch, isManualRebuildMonitored]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => void reload(), 0);
