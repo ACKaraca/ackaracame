@@ -25,9 +25,10 @@ import {
   extractReferencedMediaFiles
 } from './media-publication.js';
 import {
-  isMediaGcAgeEligible,
-  parsePromotedMediaPath,
-  shouldDeletePromotedMedia
+  DEFAULT_MEDIA_GC_CONCURRENCY,
+  MEDIA_DELETE_LEASE_RENEW_MARGIN_MS,
+  hasValidPromotedMediaMetadata,
+  runOrphanedMediaGc
 } from './media-gc.js';
 import {
   issueMediaDeletionCapability,
@@ -230,6 +231,7 @@ const waitForRebuildState = (milliseconds) => new Promise((resolve) => {
 const claimMediaMutationLease = async ({ ownerType, ownerId, leaseMs }) => {
   const leaseRef = db.doc(MEDIA_MUTATION_OPERATION_PATH);
   const nowMs = Date.now();
+  const leaseExpiresAtMs = nowMs + leaseMs;
   const claimed = await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(leaseRef);
     const current = snapshot.exists ? snapshot.data() : {};
@@ -239,15 +241,16 @@ const claimMediaMutationLease = async ({ ownerType, ownerId, leaseMs }) => {
       status: 'running',
       ownerType,
       ownerId,
-      leaseExpiresAt: Timestamp.fromMillis(nowMs + leaseMs),
+      leaseExpiresAt: Timestamp.fromMillis(leaseExpiresAtMs),
       updatedAt: serverTimestamp()
     }, { merge: true });
     return true;
   });
-  return { claimed, leaseRef };
+  return { claimed, leaseRef, leaseExpiresAtMs: claimed ? leaseExpiresAtMs : null };
 };
 
 const renewMediaMutationLease = async ({ leaseRef, ownerId, leaseMs }) => {
+  let leaseExpiresAtMs = null;
   await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(leaseRef);
     const current = snapshot.exists ? snapshot.data() : {};
@@ -260,11 +263,13 @@ const renewMediaMutationLease = async ({ leaseRef, ownerId, leaseMs }) => {
     ) {
       throw new HttpsError('aborted', 'The media mutation lease expired or was superseded.');
     }
+    leaseExpiresAtMs = Date.now() + leaseMs;
     transaction.set(leaseRef, {
-      leaseExpiresAt: Timestamp.fromMillis(Date.now() + leaseMs),
+      leaseExpiresAt: Timestamp.fromMillis(leaseExpiresAtMs),
       updatedAt: serverTimestamp()
     }, { merge: true });
   });
+  return leaseExpiresAtMs;
 };
 
 const releaseMediaMutationLease = async ({ leaseRef, ownerId }) => {
@@ -372,20 +377,6 @@ const hasValidImageSignature = (contentType, bytes) => {
     return bytes.subarray(4, 12).toString('ascii').startsWith('ftypavi');
   }
   return false;
-};
-
-const hasValidPromotedMediaMetadata = ({ objectMetadata, parsed }) => {
-  try {
-    validatePromotedObjectMetadata({
-      storagePath: `media/${parsed.collection}/${parsed.slug}/${parsed.fileName}`,
-      objectMetadata,
-      entity: parsed.entity,
-      slug: parsed.slug
-    });
-    return true;
-  } catch {
-    return false;
-  }
 };
 
 const createPublicStorageUrl = (bucketName, objectPath) => (
@@ -1626,172 +1617,44 @@ export const collectOrphanedMedia = onSchedule({
       throw error;
     }
   };
-  const visitPrefix = async (cursorKey, prefix, visitor) => {
-    let pageToken;
-    let prefixScanned = 0;
-    const prefixLimit = Math.floor(MAX_MEDIA_GC_OBJECTS / 3);
-    const storedStartOffset = claimed.cursors[cursorKey];
-    const startOffset = typeof storedStartOffset === 'string'
-      && storedStartOffset.startsWith(prefix)
-      ? storedStartOffset
-      : null;
-    let lastScannedName = null;
-    let reachedEnd = false;
-    while (prefixScanned < prefixLimit) {
-      const [files, nextQuery] = await bucket.getFiles({
-        prefix,
-        autoPaginate: false,
-        maxResults: Math.min(250, prefixLimit - prefixScanned),
-        ...(!pageToken && startOffset ? { startOffset } : {}),
-        ...(pageToken ? { pageToken } : {})
-      });
-      for (const file of files) {
-        if (prefixScanned >= prefixLimit) break;
-        if (!pageToken && startOffset && file.name === startOffset) continue;
-        prefixScanned += 1;
-        stats.scanned += 1;
-        lastScannedName = file.name;
-        try {
-          await visitor(file);
-        } catch (error) {
-          stats.errors += 1;
-          console.error('Media GC preserved an object after an inspection error.', {
-            path: file.name,
-            code: error?.code || error?.name || 'unknown'
-          });
-        }
-        nextCursors[cursorKey] = lastScannedName;
-        if (prefixScanned % 25 === 0) await checkpointProgress();
-      }
-      pageToken = nextQuery?.pageToken;
-      if (!pageToken || files.length === 0) {
-        reachedEnd = true;
-        break;
-      }
-      await checkpointProgress();
-    }
-    nextCursors[cursorKey] = reachedEnd ? null : lastScannedName || startOffset || null;
-    await checkpointProgress();
-  };
-
   try {
-    await visitPrefix('staging', 'admin-media/', async (file) => {
-      const [metadata] = await file.getMetadata();
-      const ageEligible = isMediaGcAgeEligible({
-        timeCreated: metadata.timeCreated,
-        nowMs,
-        retentionMs: STAGING_MEDIA_RETENTION_MS
-      });
-      if (!ageEligible || !/^[1-9][0-9]*$/u.test(String(metadata.generation || ''))) {
-        stats.preserved += 1;
-        return;
+    await runOrphanedMediaGc({
+      bucket,
+      bucketName,
+      runId,
+      nowMs,
+      maxObjects: MAX_MEDIA_GC_OBJECTS,
+      concurrency: DEFAULT_MEDIA_GC_CONCURRENCY,
+      stagingRetentionMs: STAGING_MEDIA_RETENTION_MS,
+      inactiveRetentionMs: INACTIVE_MEDIA_RETENTION_MS,
+      mediaDeleteLeaseMs: MEDIA_DELETE_LEASE_MS,
+      leaseRenewMarginMs: MEDIA_DELETE_LEASE_RENEW_MARGIN_MS,
+      initialCursors: claimed.cursors,
+      stats,
+      nextCursors,
+      checkpointProgress,
+      readSlugDocuments: async ({ entity, collection, slug }) => {
+        const contentRef = db.collection(collection).doc(slug);
+        const publicationRef = db.collection('mediaPublications')
+          .doc(`${entity}--${slug}`);
+        const [contentSnapshot, publicationSnapshot] = await db.getAll(
+          contentRef,
+          publicationRef
+        );
+        return { contentSnapshot, publicationSnapshot };
+      },
+      validatePromotedMetadata: hasValidPromotedMediaMetadata,
+      claimMediaMutationLease,
+      renewMediaMutationLease,
+      releaseMediaMutationLease,
+      deleteGeneration,
+      onError: ({ path: objectPath, error }) => {
+        console.error('Media GC preserved an object after an inspection error.', {
+          path: objectPath,
+          code: error?.code || error?.name || 'unknown'
+        });
       }
-      if (await deleteGeneration({
-        file,
-        generation: metadata.generation,
-        source: 'scheduled-staging-gc'
-      })) stats.stagingDeleted += 1;
     });
-
-    for (const [cursorKey, prefix] of [
-      ['projects', 'media/projects/'],
-      ['journal', 'media/journal/']
-    ]) {
-      await visitPrefix(cursorKey, prefix, async (file) => {
-        const parsed = parsePromotedMediaPath(file.name);
-        if (!parsed) {
-          stats.preserved += 1;
-          return;
-        }
-        const [metadata] = await file.getMetadata();
-        const ageEligible = isMediaGcAgeEligible({
-          timeCreated: metadata.timeCreated,
-          nowMs,
-          retentionMs: INACTIVE_MEDIA_RETENTION_MS
-        });
-        const metadataValid = hasValidPromotedMediaMetadata({
-          objectMetadata: metadata,
-          parsed
-        });
-        if (!ageEligible || !metadataValid) {
-          stats.preserved += 1;
-          return;
-        }
-
-        const inspectCurrentReferences = async () => {
-          const contentRef = db.collection(parsed.collection).doc(parsed.slug);
-          const publicationRef = db.collection('mediaPublications')
-            .doc(`${parsed.entity}--${parsed.slug}`);
-          const [contentSnapshot, publicationSnapshot] = await db.getAll(
-            contentRef,
-            publicationRef
-          );
-          const deploymentMembership = classifyMediaDeploymentMembership({
-            manifest: publicationSnapshot.exists ? publicationSnapshot.data() : null,
-            entity: parsed.entity,
-            slug: parsed.slug,
-            fileName: parsed.fileName
-          });
-          const references = contentSnapshot.exists
-            ? extractReferencedMediaFiles({
-                data: contentSnapshot.data(),
-                bucketName,
-                entity: parsed.entity,
-                slug: parsed.slug
-              })
-            : { complete: true, files: [] };
-          return shouldDeletePromotedMedia({
-            ageEligible,
-            metadataValid,
-            deploymentMembership,
-            referenceScanComplete: references.complete,
-            referenced: references.files.includes(parsed.fileName)
-          });
-        };
-        if (!await inspectCurrentReferences()) {
-          stats.preserved += 1;
-          return;
-        }
-        const mutationOwnerId = `scheduled-gc:${runId}:${crypto.randomUUID()}`;
-        const mutationLease = await claimMediaMutationLease({
-          ownerType: 'scheduled-gc',
-          ownerId: mutationOwnerId,
-          leaseMs: MEDIA_DELETE_LEASE_MS
-        });
-        if (!mutationLease.claimed) {
-          stats.preserved += 1;
-          return;
-        }
-        try {
-          await renewMediaMutationLease({
-            leaseRef: mutationLease.leaseRef,
-            ownerId: mutationOwnerId,
-            leaseMs: MEDIA_DELETE_LEASE_MS
-          });
-          // Admin content writes and publisher manifest mutations are fenced by
-          // the same lease while this final reference scan and delete execute.
-          if (!await inspectCurrentReferences()) {
-            stats.preserved += 1;
-            return;
-          }
-          if (await deleteGeneration({
-            file,
-            generation: metadata.generation,
-            source: 'scheduled-promoted-gc',
-            beforeDelete: () => renewMediaMutationLease({
-              leaseRef: mutationLease.leaseRef,
-              ownerId: mutationOwnerId,
-              leaseMs: MEDIA_DELETE_LEASE_MS
-            })
-          })) stats.promotedDeleted += 1;
-        } finally {
-          await releaseMediaMutationLease({
-            leaseRef: mutationLease.leaseRef,
-            ownerId: mutationOwnerId
-          });
-        }
-      });
-    }
 
     await db.runTransaction(async (transaction) => {
       const snapshot = await transaction.get(gcRef);
