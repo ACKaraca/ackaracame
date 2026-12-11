@@ -49,8 +49,14 @@ import {
   claimRebuildDispatcher,
   completeRebuildDispatch,
   enqueueRebuildOperation,
-  failRebuildDispatch
+  failRebuildDispatch,
+  inspectRebuildDispatchState
 } from './rebuild-queue.js';
+import {
+  AUTOMATIC_DEBOUNCE_CEILING_MS,
+  runAutomaticRebuildDebounce,
+  runSiteRebuildDispatchLoop
+} from './rebuild-dispatcher.js';
 import {
   ValidationError,
   isAllowedAdminAccountEmail,
@@ -486,69 +492,66 @@ const dispatchSiteRebuildQueue = async ({
   targetRevision,
   dispatcherId,
   actor,
-  auditSource
+  auditSource,
+  ownsDispatcher = false
 }) => {
   const { webhookUrl, provider, token } = getSiteRebuildWebhook();
   const operationRef = db.doc(REBUILD_OPERATION_PATH);
   const deadlineMs = Date.now() + REBUILD_WAIT_TIMEOUT_MS;
-  let ownsDispatcher = false;
-  let acceptedRevision = 0;
-  let dispatchAttempts = 0;
 
-  while (Date.now() < deadlineMs) {
-    if (!ownsDispatcher) {
-      const claim = await db.runTransaction(async (transaction) => {
-        const snapshot = await transaction.get(operationRef);
-        if (!snapshot.exists) return { outcome: 'waiting', state: {} };
-        const next = claimRebuildDispatcher({
-          current: toRebuildQueueState(snapshot.data()),
-          dispatcherId,
-          targetRevision,
-          nowMs: Date.now(),
-          leaseMs: REBUILD_LEASE_MS
-        });
-        if (next.outcome === 'owned') {
-          transaction.set(operationRef, {
-            ...toFirestoreRebuildQueuePatch(next.state),
-            updatedAt: serverTimestamp()
-          }, { merge: true });
-        }
-        return next;
-      });
-      if (claim.outcome === 'hook-accepted') {
-        acceptedRevision = claim.acceptedRevision;
-        break;
-      }
-      if (claim.outcome === 'waiting') {
-        await waitForRebuildState(400);
-        continue;
-      }
-    }
-
-    const dispatch = await db.runTransaction(async (transaction) => {
+  const { acceptedRevision } = await runSiteRebuildDispatchLoop({
+    targetRevision,
+    dispatcherId,
+    ownsDispatcher,
+    deadlineMs,
+    maxDispatchAttempts: REBUILD_MAX_DISPATCH_ATTEMPTS,
+    sleep: waitForRebuildState,
+    readQueueState: async () => {
+      const snapshot = await operationRef.get();
+      return snapshot.exists ? toRebuildQueueState(snapshot.data()) : null;
+    },
+    claimDispatcher: async ({ nowMs }) => db.runTransaction(async (transaction) => {
       const snapshot = await transaction.get(operationRef);
-      if (!snapshot.exists) return null;
-      const begun = beginRebuildDispatch({
+      if (!snapshot.exists) return { outcome: 'waiting', state: {} };
+      const next = claimRebuildDispatcher({
         current: toRebuildQueueState(snapshot.data()),
         dispatcherId,
-        nowMs: Date.now(),
+        targetRevision,
+        nowMs,
         leaseMs: REBUILD_LEASE_MS
       });
-      if (!begun) return null;
+      if (next.outcome === 'owned') {
+        transaction.set(operationRef, {
+          ...toFirestoreRebuildQueuePatch(next.state),
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+      }
+      return next;
+    }),
+    beginDispatch: async ({ nowMs }) => db.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(operationRef);
+      if (!snapshot.exists) return { outcome: 'lease-lost' };
+      const current = toRebuildQueueState(snapshot.data());
+      const begun = beginRebuildDispatch({
+        current,
+        dispatcherId,
+        nowMs,
+        leaseMs: REBUILD_LEASE_MS
+      });
+      if (!begun) {
+        return inspectRebuildDispatchState({
+          current,
+          dispatcherId,
+          nowMs
+        });
+      }
       transaction.set(operationRef, {
         ...toFirestoreRebuildQueuePatch(begun.state),
         updatedAt: serverTimestamp()
       }, { merge: true });
-      return begun.dispatch;
-    });
-    if (!dispatch) {
-      ownsDispatcher = false;
-      await waitForRebuildState(250);
-      continue;
-    }
-
-    let response;
-    try {
+      return { outcome: 'dispatched', dispatch: begun.dispatch };
+    }),
+    sendWebhook: async (dispatch) => {
       const webhookRequest = buildRebuildWebhookRequest({
         provider,
         token,
@@ -560,7 +563,7 @@ const dispatchSiteRebuildQueue = async ({
           requestedAt: new Date().toISOString()
         }
       });
-      response = await fetch(webhookUrl, {
+      const response = await fetch(webhookUrl, {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(15_000),
@@ -573,102 +576,83 @@ const dispatchSiteRebuildQueue = async ({
         error.failureCode = Number.isInteger(status) ? `http-${status}` : 'http-error';
         throw error;
       }
-    } catch (error) {
-      const failureCode = error?.failureCode
-        || (error?.name === 'TimeoutError' ? 'timeout' : 'network-error');
-      await db.runTransaction(async (transaction) => {
-        const snapshot = await transaction.get(operationRef);
-        if (!snapshot.exists) return;
-        const failed = failRebuildDispatch({
-          current: toRebuildQueueState(snapshot.data()),
-          dispatcherId,
-          dispatch,
-          failureCode
-        });
-        if (Object.keys(failed).length === 0) return;
-        transaction.set(operationRef, {
-          ...toFirestoreRebuildQueuePatch(failed),
-          updatedAt: serverTimestamp()
-        }, { merge: true });
-      }).catch(() => undefined);
+      return response;
+    },
+    failDispatch: async ({ dispatch, failureCode }) => db.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(operationRef);
+      if (!snapshot.exists) return;
+      const failed = failRebuildDispatch({
+        current: toRebuildQueueState(snapshot.data()),
+        dispatcherId,
+        dispatch,
+        failureCode
+      });
+      if (Object.keys(failed).length === 0) return;
+      transaction.set(operationRef, {
+        ...toFirestoreRebuildQueuePatch(failed),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    }),
+    onDispatchFailed: ({ failureCode, dispatch }) => {
       console.error('Site rebuild hook dispatch failed.', {
         failureCode,
         revision: dispatch.revision
       });
-      dispatchAttempts += 1;
-      ownsDispatcher = false;
-      if (dispatchAttempts >= REBUILD_MAX_DISPATCH_ATTEMPTS) {
-        const latest = await operationRef.get().catch(() => null);
-        if (latest?.exists) {
-          acceptedRevision = getSafeRevision(latest.data().lastDispatchedRevision);
-          if (acceptedRevision >= targetRevision) break;
+    },
+    completeDispatch: async ({ dispatch, responseStatus, nowMs }) => db.runTransaction(
+      async (transaction) => {
+        const snapshot = await transaction.get(operationRef);
+        if (!snapshot.exists) return { ownsDispatcher: false, state: {} };
+        const completed = completeRebuildDispatch({
+          current: toRebuildQueueState(snapshot.data()),
+          dispatcherId,
+          dispatchedRevision: dispatch.revision,
+          nowMs,
+          leaseMs: REBUILD_LEASE_MS
+        });
+        const acceptedTuple = advanceAcceptedRebuildTuple({
+          currentRevision: snapshot.data().lastDispatchedRevision,
+          dispatchRevision: dispatch.revision,
+          dispatchRequestId: dispatch.requestId
+        });
+        transaction.set(operationRef, {
+          ...(Object.keys(completed.state).length > 0
+            ? toFirestoreRebuildQueuePatch(completed.state)
+            : {}),
+          ...acceptedTuple,
+          failureCode: null,
+          lastHookAcceptedAt: serverTimestamp(),
+          responseStatus,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        return completed;
+      }
+    ),
+    onDispatchCompleted: async ({ dispatch, responseStatus }) => {
+      await writeAuditLog({
+        action: 'site-rebuild',
+        actor: {
+          uid: dispatch.requestedBy || actor.uid,
+          email: actor.email || null
+        },
+        entity: 'site-settings',
+        documentId: dispatch.requestId,
+        changedFields: [],
+        metadata: {
+          source: auditSource,
+          revision: dispatch.revision,
+          reason: dispatch.reason,
+          paths: dispatch.paths,
+          responseStatus
         }
-        throw new HttpsError(
-          'unavailable',
-          'The rebuild hook failed after bounded automatic retries.'
-        );
-      }
-      await waitForRebuildState(400 * (2 ** (dispatchAttempts - 1)));
-      continue;
-    }
-
-    const completion = await db.runTransaction(async (transaction) => {
-      const snapshot = await transaction.get(operationRef);
-      if (!snapshot.exists) return { ownsDispatcher: false, state: {} };
-      const completed = completeRebuildDispatch({
-        current: toRebuildQueueState(snapshot.data()),
-        dispatcherId,
-        dispatchedRevision: dispatch.revision,
-        nowMs: Date.now(),
-        leaseMs: REBUILD_LEASE_MS
+      }).catch((error) => {
+        console.error('Site rebuild audit could not be written.', { code: error?.code || 'unknown' });
       });
-      const acceptedTuple = advanceAcceptedRebuildTuple({
-        currentRevision: snapshot.data().lastDispatchedRevision,
-        dispatchRevision: dispatch.revision,
-        dispatchRequestId: dispatch.requestId
-      });
-      transaction.set(operationRef, {
-        ...(Object.keys(completed.state).length > 0
-          ? toFirestoreRebuildQueuePatch(completed.state)
-          : {}),
-        ...acceptedTuple,
-        failureCode: null,
-        lastHookAcceptedAt: serverTimestamp(),
-        responseStatus: response.status,
-        updatedAt: serverTimestamp()
-      }, { merge: true });
-      return completed;
-    });
-    acceptedRevision = Math.max(acceptedRevision, dispatch.revision);
-    await writeAuditLog({
-      action: 'site-rebuild',
-      actor: {
-        uid: dispatch.requestedBy || actor.uid,
-        email: actor.email || null
-      },
-      entity: 'site-settings',
-      documentId: dispatch.requestId,
-      changedFields: [],
-      metadata: {
-        source: auditSource,
-        revision: dispatch.revision,
-        reason: dispatch.reason,
-        paths: dispatch.paths,
-        responseStatus: response.status
-      }
-    }).catch((error) => {
-      console.error('Site rebuild audit could not be written.', { code: error?.code || 'unknown' });
-    });
-    ownsDispatcher = completion.ownsDispatcher;
-    if (!ownsDispatcher && acceptedRevision >= targetRevision) break;
-  }
+    },
+    createUnavailableError: (message) => new HttpsError('unavailable', message),
+    createDeadlineExceededError: (message) => new HttpsError('deadline-exceeded', message)
+  });
 
-  if (acceptedRevision < targetRevision) {
-    throw new HttpsError(
-      'deadline-exceeded',
-      'The rebuild request was preserved but hook acceptance was not confirmed in time.'
-    );
-  }
   await acknowledgeRebuildOutbox(acceptedRevision);
   return { acceptedRevision };
 };
@@ -875,43 +859,37 @@ export const dispatchAutomaticRebuilds = onDocumentWrittenWithAuthContext({
 }, async (event) => {
   if (!event.data?.after?.exists) return;
   const signalRef = db.doc(REBUILD_DISPATCH_SIGNAL_PATH);
-  const debounceDeadlineMs = Date.now() + 180 * 1000;
-  let targetRevision = 0;
-  while (Date.now() < debounceDeadlineMs) {
-    const snapshot = await signalRef.get();
-    if (!snapshot.exists) return;
-    const state = snapshot.data();
-    const requestedRevision = state.requestedRevision;
-    const notBeforeAtMs = state.notBeforeAt?.toMillis?.();
-    if (
-      !Number.isSafeInteger(requestedRevision)
-      || requestedRevision < 1
-      || !Number.isFinite(notBeforeAtMs)
-    ) throw new Error('The automatic rebuild dispatch signal is malformed.');
-    targetRevision = Math.max(targetRevision, requestedRevision);
-    const remainingDebounceMs = notBeforeAtMs - Date.now();
-    if (remainingDebounceMs > 0) {
-      await waitForRebuildState(Math.min(1000, remainingDebounceMs));
-      continue;
-    }
-    try {
-      await dispatchSiteRebuildQueue({
-        targetRevision,
-        dispatcherId: crypto.randomUUID(),
-        actor: { uid: 'firestore-system', email: null },
-        auditSource: 'firestore-rebuild-outbox'
-      });
-    } catch (error) {
-      // No hook configured (placeholder secret): nothing to retry, the site is published by hand.
-      if (error instanceof HttpsError && error.code === 'failed-precondition') {
-        console.warn('Automatic rebuild skipped: the site rebuild hook is not configured.');
-        return;
+  const debounceDeadlineMs = Date.now() + AUTOMATIC_DEBOUNCE_CEILING_MS;
+  await runAutomaticRebuildDebounce({
+    debounceDeadlineMs,
+    sleep: waitForRebuildState,
+    readSignal: async () => {
+      const snapshot = await signalRef.get();
+      if (!snapshot.exists) return null;
+      const state = snapshot.data();
+      return {
+        requestedRevision: state.requestedRevision,
+        notBeforeAtMs: state.notBeforeAt?.toMillis?.()
+      };
+    },
+    dispatch: async ({ targetRevision }) => {
+      try {
+        await dispatchSiteRebuildQueue({
+          targetRevision,
+          dispatcherId: crypto.randomUUID(),
+          actor: { uid: 'firestore-system', email: null },
+          auditSource: 'firestore-rebuild-outbox'
+        });
+      } catch (error) {
+        // No hook configured (placeholder secret): nothing to retry, the site is published by hand.
+        if (error instanceof HttpsError && error.code === 'failed-precondition') {
+          console.warn('Automatic rebuild skipped: the site rebuild hook is not configured.');
+          return;
+        }
+        throw error;
       }
-      throw error;
     }
-    return;
-  }
-  throw new Error('The automatic rebuild debounce window did not become quiet.');
+  });
 });
 
 export const auditAdminMediaUploads = onObjectFinalized({
@@ -1879,7 +1857,8 @@ export const requestSiteRebuild = onCall({
     targetRevision: enqueued.revision,
     dispatcherId,
     actor,
-    auditSource: 'server-rebuild-hook'
+    auditSource: 'server-rebuild-hook',
+    ownsDispatcher: enqueued.ownsDispatcher
   });
 
   return {

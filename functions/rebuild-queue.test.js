@@ -7,7 +7,8 @@ import {
   completeRebuildDispatch,
   deriveRebuildTargetState,
   enqueueRebuildOperation,
-  failRebuildDispatch
+  failRebuildDispatch,
+  inspectRebuildDispatchState
 } from './rebuild-queue.js';
 
 test('a stale dispatcher cannot overwrite the accepted revision/request tuple', () => {
@@ -285,4 +286,99 @@ test('rebuild status distinguishes hook acceptance, pipeline failure, and active
     failedRevision: 8,
     queueFailureCode: 'timeout'
   }), { state: 'hook-failed', failureCode: 'timeout' });
+});
+
+test('inspectRebuildDispatchState distinguishes already-dispatched, debounced, lease-lost, and ready', () => {
+  assert.deepEqual(inspectRebuildDispatchState({
+    current: {
+      status: 'hook-accepted',
+      dispatcherId: null,
+      requestedRevision: 4,
+      lastDispatchedRevision: 4,
+      leaseExpiresAtMs: 0
+    },
+    dispatcherId: 'dispatcher-a',
+    nowMs: 1000
+  }), {
+    outcome: 'already-dispatched',
+    acceptedRevision: 4
+  });
+
+  assert.deepEqual(inspectRebuildDispatchState({
+    current: {
+      status: 'dispatching',
+      dispatcherId: 'dispatcher-b',
+      requestedRevision: 5,
+      lastDispatchedRevision: 4,
+      leaseExpiresAtMs: 60_000
+    },
+    dispatcherId: 'dispatcher-a',
+    nowMs: 1000
+  }), {
+    outcome: 'lease-lost'
+  });
+
+  assert.deepEqual(inspectRebuildDispatchState({
+    current: {
+      status: 'dispatching',
+      dispatcherId: 'dispatcher-a',
+      requestedRevision: 5,
+      lastDispatchedRevision: 4,
+      leaseExpiresAtMs: 1000
+    },
+    dispatcherId: 'dispatcher-a',
+    nowMs: 1000
+  }), {
+    outcome: 'lease-lost'
+  });
+
+  assert.deepEqual(inspectRebuildDispatchState({
+    current: {
+      status: 'dispatching',
+      dispatcherId: 'dispatcher-a',
+      requestedRevision: 5,
+      lastDispatchedRevision: 4,
+      leaseExpiresAtMs: 61_000,
+      dispatchNotBeforeAtMs: 11_000
+    },
+    dispatcherId: 'dispatcher-a',
+    nowMs: 1000
+  }), {
+    outcome: 'debounced',
+    dispatchNotBeforeAtMs: 11_000,
+    leaseExpiresAtMs: 61_000
+  });
+
+  assert.deepEqual(inspectRebuildDispatchState({
+    current: {
+      status: 'dispatching',
+      dispatcherId: 'dispatcher-a',
+      requestedRevision: 5,
+      lastDispatchedRevision: 4,
+      leaseExpiresAtMs: 61_000,
+      dispatchNotBeforeAtMs: 1000
+    },
+    dispatcherId: 'dispatcher-a',
+    nowMs: 1000
+  }), {
+    outcome: 'ready'
+  });
+});
+
+test('claimRebuildDispatcher returns leaseExpiresAtMs when waiting on an active owner', () => {
+  const waiting = claimRebuildDispatcher({
+    current: {
+      status: 'dispatching',
+      dispatcherId: 'dispatcher-a',
+      requestedRevision: 5,
+      lastDispatchedRevision: 3,
+      leaseExpiresAtMs: 42_000
+    },
+    dispatcherId: 'dispatcher-b',
+    targetRevision: 5,
+    nowMs: 4000,
+    leaseMs: 60_000
+  });
+  assert.equal(waiting.outcome, 'waiting');
+  assert.equal(waiting.leaseExpiresAtMs, 42_000);
 });
