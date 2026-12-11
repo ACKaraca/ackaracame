@@ -188,6 +188,28 @@
 .corridor-title__mask { display: inline-block; overflow: hidden; padding-bottom: 0.08em; }
 .corridor-title__mask > span { display: inline-block; }
 
+.corridor-title__word--enter .corridor-title__mask > span {
+  animation: corridor-letter-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--letter-delay, 0ms) both;
+}
+
+.corridor-title__word--exit {
+  pointer-events: none;
+}
+
+.corridor-title__word--exit .corridor-title__mask > span {
+  animation: corridor-letter-out 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--letter-delay, 0ms) both;
+}
+
+@keyframes corridor-letter-in {
+  from { transform: translateY(105%); }
+  to { transform: translateY(0%); }
+}
+
+@keyframes corridor-letter-out {
+  from { transform: translateY(0%); }
+  to { transform: translateY(-105%); }
+}
+
 .corridor-hint { margin-top: 1.4rem; padding: 0.15rem 0 0.15rem 1rem; border-left: 1px solid var(--corridor-ink); }
 
 .corridor-scrubber { top: 50%; right: clamp(0.4rem, 1vw, 1rem); transform: translateY(-50%); transition: opacity 0.35s ease; }
@@ -293,6 +315,51 @@
   align-content: start;
   gap: 1.15rem;
   text-shadow: 0 1px 14px rgba(0, 0, 0, 0.45);
+}
+
+.corridor-detail--enter {
+  animation: corridor-detail-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
+}
+
+.corridor-detail--exit {
+  animation: corridor-detail-out 0.3s ease both;
+  pointer-events: none;
+}
+
+@keyframes corridor-detail-in {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes corridor-detail-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+
+/* Preserve corridor HUD motion parity with the previous corridor-scoped MotionConfig reducedMotion="never". */
+:root[data-motion='off'] .corridor .corridor-title__word--enter .corridor-title__mask > span,
+:root[data-motion='off'] .corridor .corridor-title__word--exit .corridor-title__mask > span {
+  animation-duration: 0.55s !important;
+}
+
+:root[data-motion='off'] .corridor .corridor-detail--enter {
+  animation-duration: 0.7s !important;
+}
+
+:root[data-motion='off'] .corridor .corridor-detail--exit {
+  animation-duration: 0.3s !important;
 }
 
 :root[data-theme='light'] .corridor-detail { text-shadow: none; }

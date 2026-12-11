@@ -1,9 +1,8 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, type ErrorInfo, type PropsWithChildren, type ReactNode } from 'react';
-import { MotionConfig } from 'framer-motion';
 import { Redirect, Route, Router, Switch, useLocation, useRouter } from 'wouter';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { SiteHeader } from './components/layout/SiteHeader';
-import { AppPreferencesProvider, useAppPreferences } from './context/AppPreferences';
+import { AppPreferencesProvider } from './context/AppPreferences';
 import { ContentProvider, useContent } from './context/Content';
 import { siteSettings } from './data/portfolio';
 import { CORRIDOR_PAGES, useViewMode, type CorridorPage } from './lib/viewMode';
@@ -179,10 +178,9 @@ const PublicFrame = () => {
 const RoutedApp = () => {
   const [location] = useLocation();
   const { base } = useRouter();
-  const { motionEnabled } = useAppPreferences();
   const studioRoute = base !== ENGLISH_PREFIX && (location === '/studio' || location.startsWith('/studio/') || location === '/admin');
   return (
-    <MotionConfig reducedMotion={motionEnabled ? 'user' : 'always'}>
+    <>
       <ScrollManager />
       <AppErrorBoundary>
         <Suspense fallback={<LoadingSurface />}>
@@ -196,7 +194,7 @@ const RoutedApp = () => {
           ) : <PublicFrame />}
         </Suspense>
       </AppErrorBoundary>
-    </MotionConfig>
+    </>
   );
 };
 

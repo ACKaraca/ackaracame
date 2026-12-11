@@ -956,6 +956,36 @@ html[data-theme='dark'] .button--primary {
   animation: availability-pulse 2.4s ease-in-out infinite;
 }
 
+.availability--enter {
+  animation: availability-enter 0.5s var(--ease-out) both;
+}
+
+@keyframes availability-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal {
+  transition: opacity 0.72s var(--ease-out) var(--reveal-delay, 0s), transform 0.72s var(--ease-out) var(--reveal-delay, 0s);
+}
+
+.reveal--hidden {
+  opacity: 0;
+  transform: translateY(26px);
+  transition: none;
+}
+
+.reveal--visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 @keyframes availability-pulse {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 45%, transparent); }
   55% { box-shadow: 0 0 0 7px transparent; }
@@ -1438,6 +1468,37 @@ html[data-theme='dark'] .button--primary {
   min-width: 0;
   transform-origin: center;
   backface-visibility: hidden;
+}
+
+.project-grid__flip--enter {
+  animation: project-flip-in 0.38s var(--ease-out) var(--flip-delay, 0ms) both;
+}
+
+.project-grid__flip--exit {
+  animation: project-flip-out 0.22s cubic-bezier(0.4, 0, 1, 1) var(--flip-delay, 0ms) both;
+  pointer-events: none;
+}
+
+@keyframes project-flip-in {
+  from {
+    opacity: 0;
+    transform: rotateY(-90deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotateY(0deg);
+  }
+}
+
+@keyframes project-flip-out {
+  from {
+    opacity: 1;
+    transform: rotateY(0deg);
+  }
+  to {
+    opacity: 0;
+    transform: rotateY(90deg);
+  }
 }
 
 .project-card {
@@ -3671,7 +3732,8 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
   }
 
   .home-hero h1 > span > span,
-  .mobile-nav nav > a {
+  .mobile-nav nav > a,
+  .reveal--hidden {
     transform: none;
     opacity: 1;
   }
@@ -3679,4 +3741,31 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
   .project-card__link {
     transform: none;
   }
+}
+
+:root[data-motion='off'] {
+  scroll-behavior: auto;
+}
+
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+:root[data-motion='off'] .marquee__track {
+  animation: none;
+}
+
+:root[data-motion='off'] .home-hero h1 > span > span,
+:root[data-motion='off'] .mobile-nav nav > a,
+:root[data-motion='off'] .reveal--hidden {
+  transform: none;
+  opacity: 1;
+}
+
+:root[data-motion='off'] .project-card__link {
+  transform: none;
 }
