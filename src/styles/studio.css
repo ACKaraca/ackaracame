@@ -3,7 +3,7 @@
   --studio-panel: #f8f4eb;
   --studio-panel-strong: #fffdf7;
   --studio-ink: #211f1a;
-  --studio-muted: #6f6a5f;
+  /* --studio-muted, --studio-line-control, --studio-danger-ink, --studio-focus-ring live in contrast-tokens.css */
   --studio-line: rgba(45, 40, 31, 0.16);
   --studio-line-strong: rgba(45, 40, 31, 0.28);
   --studio-accent: #8b3f30;
@@ -30,7 +30,6 @@
   --studio-panel: #1c1a16;
   --studio-panel-strong: #24211b;
   --studio-ink: #f0eadf;
-  --studio-muted: #aaa296;
   --studio-line: rgba(240, 234, 223, 0.12);
   --studio-line-strong: rgba(240, 234, 223, 0.22);
   --studio-accent: #cf7058;
@@ -65,7 +64,7 @@
 }
 
 .studio-root :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--studio-accent) 68%, transparent);
+  outline: 3px solid var(--studio-focus-ring);
   outline-offset: 3px;
 }
 
@@ -270,7 +269,7 @@
 
 .studio-sidebar nav button span {
   width: 22px;
-  color: color-mix(in srgb, var(--studio-muted) 72%, transparent);
+  color: var(--studio-muted);
   font: 0.65rem ui-monospace, monospace;
 }
 
@@ -423,7 +422,7 @@
 
 .studio-button--ghost,
 .studio-button--quiet {
-  border-color: var(--studio-line-strong);
+  border-color: var(--studio-line-control);
   background: transparent;
   color: var(--studio-ink);
 }
@@ -436,7 +435,7 @@
 
 .studio-button--danger {
   background: var(--studio-danger);
-  color: #fffaf5;
+  color: var(--studio-danger-ink);
 }
 
 .studio-button--wide {
@@ -867,7 +866,7 @@
   width: 100%;
   min-height: 43px;
   padding: 10px 11px;
-  border: 1px solid var(--studio-line-strong);
+  border: 1px solid var(--studio-line-control);
   border-radius: 7px;
   background: color-mix(in srgb, var(--studio-panel-strong) 88%, transparent);
   color: var(--studio-ink);

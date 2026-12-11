@@ -11,21 +11,19 @@
   --bg-deep: #edeae1;
   --ink: #0e1119;
   --ink-soft: #474d5c;
-  --ink-faint: #6e7484;
+  /* --ink-faint, --line-control, and --inverse-* contrast tokens live in contrast-tokens.css */
   --line: rgba(14, 17, 25, 0.12);
   --line-strong: rgba(14, 17, 25, 0.26);
   --inverse-bg: #0e1119;
   --inverse-ink: #f4f3ee;
 
-  /* Signals */
+  /* Signals (--signal and --danger calibrated in contrast-tokens.css) */
   --accent: #2b3fee;
   --accent-strong: #1d2cc4;
   --accent-soft: rgba(43, 63, 238, 0.09);
   --accent-glow: rgba(43, 63, 238, 0.28);
-  --signal: #0c8a6d;
   --signal-soft: rgba(12, 138, 109, 0.11);
   --amber: #c97a15;
-  --danger: #b3402a;
 
   /* Elevation */
   --shadow-sm: 0 1px 2px rgba(14, 17, 25, 0.05);
@@ -63,7 +61,6 @@ html[data-theme='dark'] {
   --bg-deep: #191d28;
   --ink: #edeff5;
   --ink-soft: #a7adbe;
-  --ink-faint: #7d8496;
   --line: rgba(237, 239, 245, 0.13);
   --line-strong: rgba(237, 239, 245, 0.28);
   --inverse-bg: #edeff5;
@@ -73,7 +70,6 @@ html[data-theme='dark'] {
   --accent-strong: #93a7ff;
   --accent-soft: rgba(92, 116, 255, 0.14);
   --accent-glow: rgba(92, 116, 255, 0.35);
-  --signal: #45d0bf;
   --signal-soft: rgba(69, 208, 191, 0.13);
   --amber: #e8a33d;
 
@@ -189,7 +185,7 @@ ol {
 }
 
 :focus-visible {
-  outline: 2px solid var(--signal);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 4px;
   border-radius: 2px;
 }
@@ -394,7 +390,7 @@ html[data-theme='dark'] .button--primary {
 .button--ghost {
   color: var(--ink);
   background: transparent;
-  border-color: var(--line-strong);
+  border-color: var(--line-control);
 }
 
 .button--ghost:hover {
@@ -453,7 +449,7 @@ html[data-theme='dark'] .button--primary {
   justify-content: center;
   width: 2.6rem;
   height: 2.6rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-control);
   border-radius: 999px;
   background: transparent;
   cursor: pointer;
@@ -814,11 +810,16 @@ html[data-theme='dark'] .button--primary {
 }
 
 .site-footer__lead .eyebrow {
-  color: color-mix(in srgb, var(--inverse-ink) 62%, transparent);
+  color: var(--inverse-ink-muted);
 }
 
 .site-footer__lead .eyebrow::before {
-  background: var(--signal);
+  background: var(--inverse-focus-ring);
+}
+
+.site-footer :focus-visible {
+  outline: 2px solid var(--inverse-focus-ring);
+  outline-offset: 4px;
 }
 
 .site-footer__lead > p {
@@ -836,7 +837,7 @@ html[data-theme='dark'] .button--primary {
 }
 
 .site-footer .text-link:hover {
-  color: var(--accent-strong);
+  color: var(--inverse-accent-hover);
 }
 
 .site-footer__links {
@@ -857,24 +858,24 @@ html[data-theme='dark'] .button--primary {
   font-weight: 750;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--inverse-ink) 50%, transparent);
+  color: var(--inverse-ink-muted);
 }
 
 .site-footer__company strong { font-size: 0.95rem; font-weight: 750; }
-.site-footer__company p { margin: 0; font-size: 0.85rem; line-height: 1.5; opacity: 0.72; }
+.site-footer__company p { margin: 0; font-size: 0.85rem; line-height: 1.5; color: var(--inverse-ink-muted); }
 
 .site-footer__links a {
   width: fit-content;
   font-size: 0.95rem;
   font-weight: 550;
-  opacity: 0.82;
+  opacity: 0.88;
   transition: opacity 200ms ease, transform 280ms var(--ease-out), color 200ms ease;
 }
 
 .site-footer__links a:hover {
   opacity: 1;
   transform: translateX(4px);
-  color: var(--accent-strong);
+  color: var(--inverse-accent-hover);
 }
 
 .site-footer__wordmark-wrap {
@@ -901,12 +902,12 @@ html[data-theme='dark'] .button--primary {
   padding-block: 1.4rem 1.8rem;
   border-top: 1px solid color-mix(in srgb, var(--inverse-ink) 14%, transparent);
   font-size: 0.8rem;
-  color: color-mix(in srgb, var(--inverse-ink) 62%, transparent);
+  color: var(--inverse-ink-muted);
 }
 
 .site-footer__bottom button {
   padding: 0.45rem 0.95rem;
-  border: 1px solid color-mix(in srgb, var(--inverse-ink) 22%, transparent);
+  border: 1px solid var(--inverse-line-control);
   border-radius: 999px;
   background: transparent;
   color: inherit;
@@ -918,8 +919,8 @@ html[data-theme='dark'] .button--primary {
 
 .site-footer__bottom button:hover,
 .site-footer__bottom button[aria-pressed='true'] {
-  border-color: var(--signal);
-  color: var(--signal);
+  border-color: var(--inverse-focus-ring);
+  color: var(--inverse-focus-ring);
 }
 
 .site-footer__bottom > div {
@@ -940,12 +941,12 @@ html[data-theme='dark'] .button--primary {
   align-items: center;
   gap: 0.6rem;
   padding: 0.55rem 1.05rem;
-  border: 1px solid var(--signal-soft);
+  border: 1px solid color-mix(in srgb, var(--signal-ink) 34%, transparent);
   border-radius: 999px;
   background: var(--signal-soft);
   font-size: 0.82rem;
   font-weight: 650;
-  color: var(--signal);
+  color: var(--signal-ink);
 }
 
 .availability i {
@@ -2281,7 +2282,7 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
   padding: 0.7rem 1.2rem;
   border-top: 1px solid color-mix(in srgb, var(--inverse-ink) 12%, transparent);
   font-size: 0.76rem;
-  color: color-mix(in srgb, var(--inverse-ink) 60%, transparent);
+  color: var(--inverse-ink-muted);
 }
 
 .case-block--callout {
@@ -3141,7 +3142,7 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
 .form-grid textarea {
   width: 100%;
   padding: 0.85rem 1rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-control);
   border-radius: 0.8rem;
   background: var(--bg);
   color: var(--ink);
@@ -3207,7 +3208,7 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
   height: 1.2rem;
   flex-shrink: 0;
   margin: 0.1rem 0 0;
-  border: 1.5px solid var(--line-strong);
+  border: 1.5px solid var(--line-control);
   border-radius: 0.4rem;
   background: var(--bg);
   cursor: pointer;
@@ -3220,7 +3221,7 @@ html[data-theme='dark'] .work-toolbar__filters button.is-active {
 }
 
 .consent-check input:focus-visible {
-  outline: 2px solid var(--signal);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
