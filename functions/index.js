@@ -65,6 +65,7 @@ import {
 } from './validation.js';
 import { projectPublicLearning, validatePhotoCheck, validateSpeech } from './learning-validation.js';
 import { AiProviderError, checkPhotos, speechFeedback, synthesizeSpeech } from './learning-ai.js';
+import { getRequestIp } from './request-ip.js';
 
 initializeApp();
 
@@ -179,12 +180,6 @@ const getRateLimitSalt = () => {
 const hmac = (salt, value) => (
   crypto.createHmac('sha256', salt).update(String(value)).digest('hex')
 );
-
-const getRequestIp = (request) => {
-  const rawRequest = request.rawRequest;
-  const value = rawRequest?.ip || rawRequest?.socket?.remoteAddress || 'unknown';
-  return String(value).slice(0, 128);
-};
 
 const getRateLimitState = (snapshot) => {
   if (!snapshot.exists) return { count: 0 };
