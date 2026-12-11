@@ -6,6 +6,7 @@ import type { JournalEntry, PortfolioProject, SiteSettings } from '../../domain/
 import { useLocaleHref } from '../../hooks/useLocaleHref';
 import { useOverlayFocus } from '../../hooks/useOverlayFocus';
 import { availabilityLabel } from '../../lib/availability';
+import { LocaleToggleButton } from './LocaleToggleButton';
 
 interface SiteHeaderProps {
   settings: SiteSettings;
@@ -25,11 +26,18 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { locale, setLocale, resolvedTheme, setTheme } = useAppPreferences();
+  const { locale, resolvedTheme, setTheme } = useAppPreferences();
   const localeHref = useLocaleHref();
   const headerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const restoreFocusOnCloseRef = useRef(true);
+  const isNavItemActive = (href: string) => location === href || location.startsWith(`${href}/`);
+  // Tapping the current page does not navigate, so focus must still return to the menu button.
+  const closeForNavigation = (href: string) => {
+    restoreFocusOnCloseRef.current = isNavItemActive(href);
+    setMenuOpen(false);
+  };
 
   useEffect(() => {
     const update = () => {
@@ -49,6 +57,9 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
 
   useEffect(() => {
     document.body.classList.toggle('nav-open', menuOpen);
+    if (menuOpen) {
+      restoreFocusOnCloseRef.current = true;
+    }
     return () => document.body.classList.remove('nav-open');
   }, [menuOpen]);
 
@@ -56,9 +67,16 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
     open: menuOpen,
     containerRef: mobileMenuRef,
     extraFocusRefs: [menuButtonRef],
-    inertTargets: ['#main-content', '.site-footer'],
+    inertTargets: [
+      '.skip-link',
+      '#main-content',
+      '.site-footer',
+      '.site-header__inner > :not(.site-header__actions)',
+      '.site-header__actions > *',
+    ],
     onDismiss: () => setMenuOpen(false),
     fallbackFocusRef: menuButtonRef,
+    restoreFocus: () => restoreFocusOnCloseRef.current,
   });
 
   return (
@@ -70,15 +88,19 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
         </Link>
 
         <nav className="site-header__nav" aria-label={locale === 'tr' ? 'Ana navigasyon' : 'Primary navigation'}>
-          {navigation.map((item) => (
-            <Link
-              key={item.href}
-              href={localeHref(item.href)}
-              className={location === item.href || location.startsWith(`${item.href}/`) ? 'is-active' : ''}
-            >
-              {item[locale]}
-            </Link>
-          ))}
+          {navigation.map((item) => {
+            const isActive = isNavItemActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={localeHref(item.href)}
+                className={isActive ? 'is-active' : ''}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                {item[locale]}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="site-header__actions">
@@ -93,14 +115,7 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
           >
             {resolvedTheme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
           </button>
-          <button
-            type="button"
-            className="locale-button"
-            onClick={() => setLocale(locale === 'tr' ? 'en' : 'tr')}
-            aria-label={locale === 'tr' ? 'Switch to English' : 'Türkçeye geç'}
-          >
-            {locale === 'tr' ? 'EN' : 'TR'}
-          </button>
+          <LocaleToggleButton className="locale-button" />
           <button
             ref={menuButtonRef}
             type="button"
@@ -119,15 +134,24 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
 
       <div ref={mobileMenuRef} id="mobile-navigation" className={`mobile-nav${menuOpen ? ' mobile-nav--open' : ''}`} hidden={!menuOpen} role="dialog" aria-modal="true" aria-label={locale === 'tr' ? 'Mobil navigasyon' : 'Mobile navigation'}>
         <nav className="shell" aria-label={locale === 'tr' ? 'Mobil navigasyon' : 'Mobile navigation'}>
-          {navigation.map((item, index) => (
-            <Link key={item.href} href={localeHref(item.href)} onClick={() => setMenuOpen(false)} style={{ '--nav-i': index } as React.CSSProperties}>
-              <span>0{index + 1}</span>{item[locale]}
-            </Link>
-          ))}
+          {navigation.map((item, index) => {
+            const isActive = isNavItemActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={localeHref(item.href)}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => closeForNavigation(item.href)}
+                style={{ '--nav-i': index } as React.CSSProperties}
+              >
+                <span>0{index + 1}</span>{item[locale]}
+              </Link>
+            );
+          })}
           <Link
             href={localeHref('/')}
             className="mobile-nav__corridor"
-            onClick={() => setMenuOpen(false)}
+            onClick={() => closeForNavigation('/')}
             style={{ '--nav-i': navigation.length } as React.CSSProperties}
           >
             <span>0{navigation.length + 1}</span>

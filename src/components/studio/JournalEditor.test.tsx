@@ -471,4 +471,28 @@ describe('JournalEditor', () => {
     await waitFor(() => expect(saveJournalEntry).toHaveBeenCalledTimes(1));
     expect(deletePromotedAdminImage).not.toHaveBeenCalled();
   });
+
+  it('associates inline validation errors with aria-invalid and focuses the first invalid control', () => {
+    renderNewEditor();
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+    const slugInput = screen.getByLabelText(/^Slug/);
+    fireEvent.change(slugInput, { target: { value: 'custom-journal' } });
+    const titleInput = screen.getAllByLabelText('Başlık · TR')[0]!;
+    fireEvent.change(titleInput, { target: { value: '' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Yazıyı kaydet' })[0]!);
+
+    expect(titleInput).toHaveAttribute('aria-invalid', 'true');
+    const describedBy = titleInput.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    const errorId = describedBy!.split(' ').find((id) => id.endsWith('-error'));
+    expect(errorId).toBeTruthy();
+    expect(document.getElementById(errorId!)?.textContent).toBeTruthy();
+    expect(document.activeElement).toBe(titleInput);
+    expect(saveJournalEntry).not.toHaveBeenCalled();
+
+    fireEvent.change(titleInput, { target: { value: 'Yeni günlük yazısı' } });
+    expect(titleInput).not.toHaveAttribute('aria-invalid', 'true');
+  });
 });

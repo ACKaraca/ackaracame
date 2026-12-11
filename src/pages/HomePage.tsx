@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, ExternalLink, Moon, Sun, X } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
+import { LocaleToggleButton } from '../components/layout/LocaleToggleButton';
 import { localize, useAppPreferences } from '../context/AppPreferences';
 import { useContent } from '../context/Content';
 import { DENSE_SPACING, SPACING, activeIndexFor, corridorLayout, flightSeconds, titleScale } from '../components/corridor/corridorLayout';
@@ -44,7 +44,6 @@ const copy = {
     journal: 'Günlük',
     heading: 'Ahmet Cem Karaca — portfolyo',
     theme: 'Renk temasını değiştir',
-    locale: 'Switch to English',
     home: 'Ana koridor',
     privacy: 'Gizlilik',
     terms: 'Koşullar',
@@ -99,7 +98,6 @@ const copy = {
     journal: 'Journal',
     heading: 'Ahmet Cem Karaca — portfolio',
     theme: 'Toggle colour theme',
-    locale: 'Türkçeye geç',
     home: 'Home',
     privacy: 'Privacy',
     terms: 'Terms',
@@ -163,41 +161,119 @@ const sceneItem = (entry: CorridorEntry, inMain: boolean): CorridorSceneItem => 
   tight: entry.tight,
 });
 
-/** Kinetic title: letters rise in, grouped per word so lines only break between words. */
-const KineticTitle = ({ id, title }: { id: string; title: string }) => {
+const KINETIC_LETTER_DURATION_MS = 550;
+const KINETIC_LETTER_STAGGER_MS = 16;
+const KINETIC_LETTER_MAX_STAGGER_INDEX = 24;
+const DETAIL_EXIT_DURATION_MS = 300;
+
+const renderKineticWord = (key: string, title: string, phase: 'idle' | 'enter' | 'exit') => {
   let letter = 0;
+  const phaseClass = phase === 'enter'
+    ? ' corridor-title__word--enter'
+    : phase === 'exit'
+      ? ' corridor-title__word--exit'
+      : '';
   return (
-    // Not popLayout: it injects a <style> tag that the CSP blocks; the CSS stacks old and new titles instead.
-    <AnimatePresence initial={false}>
-      <motion.span key={id} className="corridor-title__word" aria-hidden="true" style={{ '--title-scale': titleScale(title) } as React.CSSProperties}>
-        {title.split(' ').map((word, wordIndex) => (
-          <span className="corridor-title__group" key={`${word}-${wordIndex}`}>
-            {[...word].map((character) => {
-              const order = letter++;
-              return (
-                <span className="corridor-title__mask" key={`${character}-${order}`}>
-                  <motion.span
-                    initial={{ y: '105%' }}
-                    animate={{ y: '0%' }}
-                    exit={{ y: '-105%' }}
-                    transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: Math.min(order, 24) * 0.016 }}
-                  >
-                    {character}
-                  </motion.span>
+    <span
+      key={key}
+      className={`corridor-title__word${phaseClass}`}
+      aria-hidden="true"
+      style={{ '--title-scale': titleScale(title) } as React.CSSProperties}
+    >
+      {title.split(' ').map((word, wordIndex) => (
+        <span className="corridor-title__group" key={`${word}-${wordIndex}`}>
+          {[...word].map((character) => {
+            const order = letter++;
+            const delayMs = Math.min(order, KINETIC_LETTER_MAX_STAGGER_INDEX) * KINETIC_LETTER_STAGGER_MS;
+            return (
+              <span className="corridor-title__mask" key={`${character}-${order}`}>
+                <span style={{ '--letter-delay': `${delayMs}ms` } as React.CSSProperties}>
+                  {character}
                 </span>
-              );
-            })}
-          </span>
-        ))}
-      </motion.span>
-    </AnimatePresence>
+              </span>
+            );
+          })}
+        </span>
+      ))}
+    </span>
   );
 };
+
+/** Kinetic title: letters rise in, grouped per word so lines only break between words. */
+const KineticTitle = ({ id, title }: { id: string; title: string }) => {
+  const [state, setState] = useState<{
+    current: { id: string; title: string; phase: 'idle' | 'enter'; seq: number };
+    exiting: { id: string; title: string; seq: number } | null;
+  }>(() => ({
+    current: { id, title, phase: 'idle', seq: 0 },
+    exiting: null,
+  }));
+
+  if (state.current.id !== id) {
+    setState((prev) => ({
+      current: { id, title, phase: 'enter', seq: prev.current.seq + 1 },
+      exiting: { id: prev.current.id, title: prev.current.title, seq: prev.current.seq },
+    }));
+  } else if (state.current.title !== title) {
+    setState((prev) => ({
+      ...prev,
+      current: { ...prev.current, title },
+    }));
+  }
+
+  const exitingSeq = state.exiting?.seq ?? null;
+  const exitingTitle = state.exiting?.title ?? '';
+
+  useEffect(() => {
+    if (exitingSeq === null) return undefined;
+    const letterCount = exitingTitle.replace(/\s+/gu, '').length;
+    const maxDelay = Math.min(Math.max(0, letterCount - 1), KINETIC_LETTER_MAX_STAGGER_INDEX) * KINETIC_LETTER_STAGGER_MS;
+    const timeout = window.setTimeout(() => {
+      setState((prev) => (prev.exiting?.seq === exitingSeq ? { ...prev, exiting: null } : prev));
+    }, KINETIC_LETTER_DURATION_MS + maxDelay + 30);
+    return () => window.clearTimeout(timeout);
+  }, [exitingSeq, exitingTitle]);
+
+  return (
+    <>
+      {state.exiting ? renderKineticWord(`exit-${state.exiting.seq}-${state.exiting.id}`, state.exiting.title, 'exit') : null}
+      {renderKineticWord(`enter-${state.current.seq}-${state.current.id}`, state.current.title, state.current.phase)}
+    </>
+  );
+};
+
+function usePresence<T extends { key: string }>(value: T | null, exitMs: number): { item: T | null; exiting: boolean } {
+  const [closing, setClosing] = useState<{ item: T; seq: number } | null>(null);
+  const [lastItem, setLastItem] = useState<T | null>(value);
+
+  if (value !== null) {
+    if (closing !== null) setClosing(null);
+    if (lastItem !== value) setLastItem(value);
+  } else if (lastItem !== null && closing === null) {
+    setClosing((prev) => ({ item: lastItem, seq: (prev?.seq ?? 0) + 1 }));
+    setLastItem(null);
+  }
+
+  const closingSeq = closing?.seq ?? null;
+
+  useEffect(() => {
+    if (closingSeq === null) return undefined;
+    const timeout = window.setTimeout(() => {
+      setClosing((prev) => (prev?.seq === closingSeq ? null : prev));
+    }, exitMs);
+    return () => window.clearTimeout(timeout);
+  }, [closingSeq, exitMs]);
+
+  if (value !== null) return { item: value, exiting: false };
+  if (closing !== null) return { item: closing.item, exiting: true };
+  return { item: null, exiting: false };
+}
 
 /** The corridor home, or (with `page`) the corridor presentation of a sub-page. */
 export default function HomePage({ page }: { page?: CorridorPage }) {
   const { settings, projects, journal, lab } = useContent();
-  const { locale, setLocale, resolvedTheme, setTheme } = useAppPreferences();
+  const { locale, resolvedTheme, setTheme, motionEnabled } = useAppPreferences();
+  const motionEnabledRef = useRef(motionEnabled);
   const [, navigate] = useLocation();
   const t = copy[locale];
   const acceptingInquiries = isAcceptingInquiries(settings.availability);
@@ -277,6 +353,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
   const [indexOpen, setIndexOpen] = useState(false);
+  const indexOpenRef = useRef(indexOpen);
   const [fallback, setFallback] = useState(false);
   const [look, setLook] = useState<-1 | 0 | 1>(0);
   const lookRef = useRef(look);
@@ -289,22 +366,24 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   const showIntro = !branch && !page && atStart;
   const branchProject = branch ? mainEntries[branch.parent] : null;
 
+  const structuredData = useMemo(() => ({
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: 'Ahmet Cem Karaca',
+    url: locale === 'en' ? `${settings.canonicalUrl.replace(/\/$/, '')}/en` : settings.canonicalUrl,
+    email: `mailto:${settings.contactEmail}`,
+    jobTitle: locale === 'tr' ? 'Mimarlık öğrencisi ve ürün geliştirici' : 'Architecture student and product developer',
+    sameAs: settings.socialLinks.map((link) => link.href),
+    knowsAbout: ['Architecture', 'Product design', 'TypeScript', 'Firebase', 'Artificial intelligence'],
+  }), [locale, settings.canonicalUrl, settings.contactEmail, settings.socialLinks]);
+
   useDocumentMeta({
     title: page ? `${corridorPageTitle(page, locale)} — Ahmet Cem Karaca` : localize(settings.defaultSeo.title, locale),
     description: localize(settings.defaultSeo.description, locale),
     ...(page ? { path: `/${page}` } : {}),
     locale,
     type: 'profile',
-    structuredData: {
-      '@context': 'https://schema.org',
-      '@type': 'Person',
-      name: 'Ahmet Cem Karaca',
-      url: locale === 'en' ? `${settings.canonicalUrl.replace(/\/$/, '')}/en` : settings.canonicalUrl,
-      email: `mailto:${settings.contactEmail}`,
-      jobTitle: locale === 'tr' ? 'Mimarlık öğrencisi ve ürün geliştirici' : 'Architecture student and product developer',
-      sameAs: settings.socialLinks.map((link) => link.href),
-      knowsAbout: ['Architecture', 'Product design', 'TypeScript', 'Firebase', 'Artificial intelligence'],
-    },
+    structuredData,
   });
 
   /** Fly along the current corridor to an entry; returns the flight length in ms. */
@@ -426,7 +505,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
           pill,
           items: mainEntries.map((entry) => sceneItem(entry, true)),
           dark: document.documentElement.dataset.theme !== 'light',
-          reducedMotion: document.documentElement.dataset.motion === 'off',
+          reducedMotion: !motionEnabledRef.current,
           onHover: setHovered,
           onSelect: (index) => handlersRef.current.select(index),
           onActivate: (index) => handlersRef.current.activate(index),
@@ -441,6 +520,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
         });
         sceneRef.current.setProgress(scrollProgress());
         sceneRef.current.look(lookRef.current);
+        sceneRef.current.setPaused(indexOpenRef.current);
       } catch {
         setFallback(true);
       }
@@ -453,6 +533,10 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   }, [mainEntries, menus, navigate]);
 
   useEffect(() => { sceneRef.current?.setTheme(resolvedTheme === 'dark'); }, [resolvedTheme]);
+  useEffect(() => {
+    motionEnabledRef.current = motionEnabled;
+    sceneRef.current?.setReducedMotion(!motionEnabled);
+  }, [motionEnabled]);
   useEffect(() => {
     lookRef.current = look;
     sceneRef.current?.look(look);
@@ -505,6 +589,8 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('corridor-locked', detailOpen || indexOpen);
+    indexOpenRef.current = indexOpen;
+    sceneRef.current?.setPaused(indexOpen);
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (!detailOpen && !indexDialogOpen && branch) exitProject();
@@ -531,25 +617,37 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
     select(nextIndex);
   };
 
-  const project = focusedEntry?.kind === 'project' ? focusedEntry.project : undefined;
-  const detailRows: Array<[string, string]> = project ? [
-    [t.medium, project.technologies.slice(0, 4).join(', ')],
-    [t.context, project.context ? localize(project.context, locale) : ''],
-    [t.place, project.location ? localize(project.location, locale) : ''],
-    [t.stage, project.releaseStage ?? ''],
-  ].filter((row): row is [string, string] => Boolean(row[1])) : focusedEntry?.rows ?? [];
+  const activeDetail = useMemo(() => {
+    if (!focusedEntry || focused === null) return null;
+    const project = focusedEntry.kind === 'project' ? focusedEntry.project : undefined;
+    const detailRows: Array<[string, string]> = project ? [
+      [t.medium, project.technologies.slice(0, 4).join(', ')],
+      [t.context, project.context ? localize(project.context, locale) : ''],
+      [t.place, project.location ? localize(project.location, locale) : ''],
+      [t.stage, project.releaseStage ?? ''],
+    ].filter((row): row is [string, string] => Boolean(row[1])) : focusedEntry.rows ?? [];
+    return {
+      key: `${branch ? 'b' : 'm'}-${focusedEntry.id}`,
+      entry: focusedEntry,
+      focusedIndex: focused,
+      project,
+      detailRows,
+      nextEntry,
+      nextIndex,
+    };
+  }, [branch, focused, focusedEntry, locale, nextEntry, nextIndex, t.context, t.medium, t.place, t.stage]);
+  const detailPresence = usePresence(activeDetail, DETAIL_EXIT_DURATION_MS);
   const pillEntry = hovered === null ? null : entries[hovered];
 
   return (
-    <MotionConfig reducedMotion="never">
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className={`corridor${fallback ? ' corridor--fallback' : ''}`}
-        data-focused={focused !== null ? 'true' : undefined}
-        data-start={showIntro ? 'true' : undefined}
-        data-branch={branch ? 'true' : undefined}
-      >
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className={`corridor${fallback ? ' corridor--fallback' : ''}`}
+      data-focused={focused !== null ? 'true' : undefined}
+      data-start={showIntro ? 'true' : undefined}
+      data-branch={branch ? 'true' : undefined}
+    >
         <h1 className="sr-only">{t.heading}</h1>
         {/* Keyboard and screen-reader copy of the 3D corner menus; shown when focused. */}
         <nav className="corridor-a11y-nav" aria-label={t.cornerMenus} inert={overlayOpen}>
@@ -593,9 +691,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
               {resolvedTheme === 'dark' ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
             </button>
             {!branch ? (
-              <button type="button" className="corridor-chip corridor-chip--round" onClick={() => setLocale(locale === 'tr' ? 'en' : 'tr')} aria-label={t.locale} inert={overlayOpen}>
-                {locale === 'tr' ? 'EN' : 'TR'}
-              </button>
+              <LocaleToggleButton className="corridor-chip corridor-chip--round" inert={overlayOpen} />
             ) : null}
             <button ref={indexButtonRef} type="button" className="corridor-chip" onClick={() => setIndexOpen((open) => !open)} aria-expanded={indexOpen || fallback} aria-controls="corridor-index">
               {t.index}<sup>{entries.length}</sup>
@@ -721,64 +817,59 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
           </nav>
         </div>
 
-        <AnimatePresence>
-          {focusedEntry ? (
-            <motion.aside
-              ref={bindDetailRef}
-              key={`${branch ? 'b' : 'm'}-${focusedEntry.id}`}
-              className={`corridor-detail${focusedEntry.kind === 'note' ? ' corridor-detail--text' : ''}`}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="corridor-detail-title"
-              initial={{ x: 48, opacity: 0 }}
-              animate={{ x: 0, opacity: 1, transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.55 } }}
-              exit={{ x: 48, opacity: 0, transition: { duration: 0.3 } }}
-            >
-              <button type="button" className="corridor-detail__close" onClick={closeFocus} aria-label={t.close}><X aria-hidden="true" /></button>
-              <p className="corridor-meta"><i style={{ background: focusedEntry.palette[0] }} aria-hidden="true" />{focusedEntry.meta}</p>
-              <h2 id="corridor-detail-title">{focusedEntry.title}</h2>
-              {project ? <p className="corridor-detail__sub">{localize(project.dek, locale)}</p> : null}
-              {focusedEntry.body ? (
-                <div className="corridor-detail__body">
-                  {textParagraphs(focusedEntry.body.replace(/\n(?!\n)/gu, '\n\n')).map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-                </div>
-              ) : null}
-              {detailRows.length > 0 ? (
-                <dl>
-                  {detailRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-                </dl>
-              ) : null}
-              {focusedEntry.links?.length ? (
-                <div className="corridor-detail__links">
-                  {focusedEntry.links.map((link) => (
-                    link.href.startsWith('/') ? (
-                      <Link key={link.href} href={link.href} className="corridor-next">{localize(link.label, locale)}<ArrowUpRight aria-hidden="true" /></Link>
-                    ) : (
-                      <a key={link.href} href={link.href} className="corridor-next" target="_blank" rel="noreferrer">{localize(link.label, locale)}<ExternalLink aria-hidden="true" /></a>
-                    )
-                  ))}
-                </div>
-              ) : null}
-              <div className="corridor-detail__actions">
-                {focusedEntry.kind === 'project' ? (
-                  <div className="corridor-detail__primary">
-                    <button type="button" className="corridor-cta" onClick={() => enterProject(focused!)}>{t.enterProject}<ArrowRight aria-hidden="true" /></button>
-                    <Link href={focusedEntry.href ?? '/work'} className="corridor-text-link">{t.openPage}</Link>
-                  </div>
-                ) : focusedEntry.cta ? (
-                  <Link href={focusedEntry.cta.href} className="corridor-cta">{focusedEntry.cta.label}<ArrowRight aria-hidden="true" /></Link>
-                ) : <span />}
-                {nextEntry && nextIndex !== focused ? (
-                  <button type="button" className="corridor-detail__next" onClick={goNext}>
-                    <span>{t.nextPiece}</span>
-                    <strong>{nextEntry.title}</strong>
-                  </button>
-                ) : null}
+        {detailPresence.item ? (
+          <aside
+            ref={bindDetailRef}
+            key={detailPresence.item.key}
+            className={`corridor-detail${detailPresence.item.entry.kind === 'note' ? ' corridor-detail--text' : ''}${detailPresence.exiting ? ' corridor-detail--exit' : ' corridor-detail--enter'}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="corridor-detail-title"
+            inert={detailPresence.exiting}
+          >
+            <button type="button" className="corridor-detail__close" onClick={closeFocus} aria-label={t.close}><X aria-hidden="true" /></button>
+            <p className="corridor-meta"><i style={{ background: detailPresence.item.entry.palette[0] }} aria-hidden="true" />{detailPresence.item.entry.meta}</p>
+            <h2 id="corridor-detail-title">{detailPresence.item.entry.title}</h2>
+            {detailPresence.item.project ? <p className="corridor-detail__sub">{localize(detailPresence.item.project.dek, locale)}</p> : null}
+            {detailPresence.item.entry.body ? (
+              <div className="corridor-detail__body">
+                {textParagraphs(detailPresence.item.entry.body.replace(/\n(?!\n)/gu, '\n\n')).map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
               </div>
-            </motion.aside>
-          ) : null}
-        </AnimatePresence>
-      </main>
-    </MotionConfig>
+            ) : null}
+            {detailPresence.item.detailRows.length > 0 ? (
+              <dl>
+                {detailPresence.item.detailRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+              </dl>
+            ) : null}
+            {detailPresence.item.entry.links?.length ? (
+              <div className="corridor-detail__links">
+                {detailPresence.item.entry.links.map((link) => (
+                  link.href.startsWith('/') ? (
+                    <Link key={link.href} href={link.href} className="corridor-next">{localize(link.label, locale)}<ArrowUpRight aria-hidden="true" /></Link>
+                  ) : (
+                    <a key={link.href} href={link.href} className="corridor-next" target="_blank" rel="noreferrer">{localize(link.label, locale)}<ExternalLink aria-hidden="true" /></a>
+                  )
+                ))}
+              </div>
+            ) : null}
+            <div className="corridor-detail__actions">
+              {detailPresence.item.entry.kind === 'project' ? (
+                <div className="corridor-detail__primary">
+                  <button type="button" className="corridor-cta" onClick={() => enterProject(detailPresence.item!.focusedIndex)}>{t.enterProject}<ArrowRight aria-hidden="true" /></button>
+                  <Link href={detailPresence.item.entry.href ?? '/work'} className="corridor-text-link">{t.openPage}</Link>
+                </div>
+              ) : detailPresence.item.entry.cta ? (
+                <Link href={detailPresence.item.entry.cta.href} className="corridor-cta">{detailPresence.item.entry.cta.label}<ArrowRight aria-hidden="true" /></Link>
+              ) : <span />}
+              {detailPresence.item.nextEntry && detailPresence.item.nextIndex !== detailPresence.item.focusedIndex ? (
+                <button type="button" className="corridor-detail__next" onClick={goNext}>
+                  <span>{t.nextPiece}</span>
+                  <strong>{detailPresence.item.nextEntry.title}</strong>
+                </button>
+              ) : null}
+            </div>
+          </aside>
+        ) : null}
+    </main>
   );
 }

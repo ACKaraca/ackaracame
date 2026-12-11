@@ -8,10 +8,20 @@ export const SPACING = 11;
 export const DENSE_SPACING = 9;
 export const FIRST_ITEM_AT = 20;
 export const CAMERA_START = 2;
+/** Fog far clipping distance in world units; panels beyond this are fully obscured. */
+export const FOG_FAR = 78;
+/** Hydrate panels slightly before they emerge from fog. */
+export const HYDRATE_RANGE = FOG_FAR + 6;
 /** Gap between neighbouring items of a tight group, as a share of the spacing. */
 export const TIGHT_GAP = 0.4;
 const LEAD = 8;
 const END_VIEW_DISTANCE = 8;
+
+export const isWithinHydrationRange = (
+  panelDistance: number,
+  cameraDistance: number,
+  range = HYDRATE_RANGE,
+): boolean => Math.abs(panelDistance - cameraDistance) <= range;
 
 export interface CorridorLayout {
   spacing: number;

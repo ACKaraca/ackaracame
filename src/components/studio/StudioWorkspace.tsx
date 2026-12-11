@@ -27,7 +27,9 @@ import {
   type AdminContentResult,
   type AdminInquiryCursor,
   type AdminInquiryRecord,
+  type SiteRebuildDeploymentState,
   type SiteRebuildRequest,
+  type SiteRebuildStatusResult,
 } from '../../lib/firebase/adminRepository';
 import { InboxPanel } from './InboxPanel';
 import { JournalEditor } from './JournalEditor';
@@ -39,6 +41,7 @@ import {
 } from './RebuildStatusNotice';
 import { SettingsEditor } from './SettingsEditor';
 import { ConfirmDialog } from './StudioDialog';
+import { StudioMain } from './StudioMain';
 import { InvalidRecordsNotice, SeedDialog } from './StudioNotices';
 import { readableError, sortByOrder } from './editorUtils';
 
@@ -61,6 +64,30 @@ const statusLabels: Record<ContentStatus, string> = {
 const emptyProjects: AdminContentResult<PortfolioProject> = { valid: [], invalid: [] };
 const emptyJournal: AdminContentResult<JournalEntry> = { valid: [], invalid: [] };
 const emptyInquiries: AdminContentResult<AdminInquiryRecord> = { valid: [], invalid: [] };
+
+const isTerminalRebuildState = (state: SiteRebuildDeploymentState): boolean => (
+  state === 'idle'
+  || state === 'active'
+  || state === 'hook-failed'
+  || state === 'deploy-failed'
+);
+
+const areRebuildStatusResultsEqual = (
+  left: SiteRebuildStatusResult | null,
+  right: SiteRebuildStatusResult,
+): boolean => (
+  left !== null
+  && left.ok === right.ok
+  && left.targetRevision === right.targetRevision
+  && left.state === right.state
+  && left.requestedRevision === right.requestedRevision
+  && left.hookAcceptedRevision === right.hookAcceptedRevision
+  && left.activeRevision === right.activeRevision
+  && left.queueStatus === right.queueStatus
+  && left.deploymentStatus === right.deploymentStatus
+  && left.failureCode === right.failureCode
+  && left.activeDeploymentId === right.activeDeploymentId
+);
 
 interface StudioWorkspaceProps {
   userEmail: string;
@@ -98,7 +125,7 @@ const ProjectList = ({ projects, loading, onNew, onEdit, onStatusAction }: Proje
   return (
     <section className="studio-panel" aria-labelledby="projects-title">
       <header className="studio-panel__header">
-        <div><p className="studio-kicker">Selected work system</p><h2 id="projects-title">Projects</h2><p>Vaka çalışmalarını iki dilde hazırlayın, sıralayın ve yayınlayın.</p></div>
+        <div><p className="studio-kicker">Selected work system</p><h1 id="projects-title">Projects</h1><p>Vaka çalışmalarını iki dilde hazırlayın, sıralayın ve yayınlayın.</p></div>
         <button type="button" className="studio-button studio-button--primary" onClick={onNew}>+ Yeni proje</button>
       </header>
       <div className="studio-toolbar">
@@ -144,7 +171,7 @@ const JournalList = ({ entries, loading, onNew, onEdit, onStatusAction }: Journa
   return (
     <section className="studio-panel" aria-labelledby="journal-title">
       <header className="studio-panel__header">
-        <div><p className="studio-kicker">Editorial stream</p><h2 id="journal-title">Journal</h2><p>Yazıları, laboratuvar notlarını ve sürüm kayıtlarını yönetin.</p></div>
+        <div><p className="studio-kicker">Editorial stream</p><h1 id="journal-title">Journal</h1><p>Yazıları, laboratuvar notlarını ve sürüm kayıtlarını yönetin.</p></div>
         <button type="button" className="studio-button studio-button--primary" onClick={onNew}>+ Yeni yazı</button>
       </header>
       <div className="studio-toolbar">
@@ -195,7 +222,7 @@ const Dashboard = ({
   return (
     <section className="studio-dashboard" aria-labelledby="dashboard-title">
       <header className="studio-panel__header studio-dashboard__hero">
-        <div><p className="studio-kicker">Editorial control room</p><h2 id="dashboard-title">Overview</h2><p>Yayın yüzeyinin durumu, bekleyen işler ve hızlı girişler.</p></div>
+        <div><p className="studio-kicker">Editorial control room</p><h1 id="dashboard-title">Overview</h1><p>Yayın yüzeyinin durumu, bekleyen işler ve hızlı girişler.</p></div>
         <a className="studio-button studio-button--ghost" href="/" target="_blank" rel="noreferrer">Siteyi aç ↗</a>
       </header>
       <div className="studio-metric-grid">
@@ -260,8 +287,10 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
     loading: boolean;
     error: string | null;
   }>({ result: null, loading: true, error: null });
+  const latestRebuildStatusRef = useRef(latestRebuildStatus);
   const [latestRebuildPollEpoch, setLatestRebuildPollEpoch] = useState(0);
   const latestRebuildDiscoveryUntil = useRef(0);
+  const explicitLatestRebuildRefresh = useRef(false);
   const rebuildSequence = useRef(0);
   const mobileNavigationRef = useRef<HTMLElement | null>(null);
   const mobileNavigationTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -364,6 +393,7 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
   }, []);
 
   const refreshLatestRebuildStatus = useCallback(() => {
+    explicitLatestRebuildRefresh.current = true;
     setLatestRebuildPollEpoch((current) => current + 1);
   }, []);
 
@@ -375,19 +405,37 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
   const monitoredRebuildRevision = rebuildStatus.state === 'deploying'
     ? rebuildStatus.revision
     : null;
+  const isManualRebuildMonitored = monitoredRebuildRevision !== null;
 
   useEffect(() => {
     if (monitoredRebuildRevision === null) return undefined;
     let cancelled = false;
+    let settled = false;
+    let inFlight = false;
     let timer: number | undefined;
     let consecutiveReadFailures = 0;
     const startedAt = Date.now();
+    const clearScheduledTimer = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+    const scheduleNext = (delayMs: number) => {
+      clearScheduledTimer();
+      if (cancelled || settled || document.hidden) return;
+      timer = window.setTimeout(() => void poll(), delayMs);
+    };
     const poll = async () => {
+      if (cancelled || settled || inFlight) return;
+      clearScheduledTimer();
+      inFlight = true;
       try {
         const result = await getSiteRebuildStatus(monitoredRebuildRevision);
         if (cancelled) return;
         consecutiveReadFailures = 0;
         if (result.state === 'active') {
+          settled = true;
           setRebuildStatus((current) => current.state === 'deploying'
             && current.revision === monitoredRebuildRevision
             ? {
@@ -402,6 +450,7 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
           return;
         }
         if (result.state === 'hook-failed' || result.state === 'deploy-failed') {
+          settled = true;
           setRebuildStatus((current) => current.state === 'deploying'
             && current.revision === monitoredRebuildRevision
             ? {
@@ -415,6 +464,7 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
           return;
         }
         if (Date.now() - startedAt >= 15 * 60 * 1000) {
+          settled = true;
           setRebuildStatus((current) => current.state === 'deploying'
             && current.revision === monitoredRebuildRevision
             ? {
@@ -429,6 +479,7 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
         if (cancelled) return;
         consecutiveReadFailures += 1;
         if (consecutiveReadFailures >= 3) {
+          settled = true;
           setRebuildStatus((current) => current.state === 'deploying'
             && current.revision === monitoredRebuildRevision
             ? {
@@ -439,43 +490,142 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
             : current);
           return;
         }
+      } finally {
+        inFlight = false;
       }
-      timer = window.setTimeout(() => void poll(), 5000);
+      scheduleNext(5000);
     };
-    timer = window.setTimeout(() => void poll(), 1500);
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        clearScheduledTimer();
+        return;
+      }
+      if (!cancelled && !settled && !inFlight) {
+        void poll();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    scheduleNext(1500);
     return () => {
       cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
+      clearScheduledTimer();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [monitoredRebuildRevision]);
 
   useEffect(() => {
+    if (isManualRebuildMonitored) return undefined;
     let cancelled = false;
+    let settled = false;
+    let inFlight = false;
+    let hasPolled = false;
+    let lastStateWasInProgress = false;
+    let sawInProgressDuringDiscovery = false;
+    let consecutiveReadFailures = 0;
     let timer: number | undefined;
+    const clearScheduledTimer = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+    const scheduleNext = (delayMs: number) => {
+      clearScheduledTimer();
+      if (cancelled || settled || document.hidden) return;
+      timer = window.setTimeout(() => void poll(), delayMs);
+    };
     const poll = async () => {
-      setLatestRebuildStatus((current) => ({ ...current, loading: true }));
+      if (cancelled || settled || inFlight) return;
+      clearScheduledTimer();
+      inFlight = true;
+      const isExplicitRefresh = explicitLatestRebuildRefresh.current;
+      explicitLatestRebuildRefresh.current = false;
+      const previous = latestRebuildStatusRef.current;
+      if (!previous.loading && (previous.result === null || isExplicitRefresh)) {
+        const next = { ...previous, loading: true };
+        latestRebuildStatusRef.current = next;
+        setLatestRebuildStatus(next);
+      }
       try {
         const result = await getLatestSiteRebuildStatus();
         if (cancelled) return;
-        setLatestRebuildStatus({ result, loading: false, error: null });
+        hasPolled = true;
+        consecutiveReadFailures = 0;
+        const current = latestRebuildStatusRef.current;
+        if (
+          current.loading
+          || current.error !== null
+          || !areRebuildStatusResultsEqual(current.result, result)
+        ) {
+          const next = { result, loading: false, error: null };
+          latestRebuildStatusRef.current = next;
+          setLatestRebuildStatus(next);
+        }
+        if (!isTerminalRebuildState(result.state)) {
+          lastStateWasInProgress = true;
+          sawInProgressDuringDiscovery = true;
+        } else {
+          lastStateWasInProgress = false;
+          const discoveryActive = Date.now() < latestRebuildDiscoveryUntil.current;
+          if (!discoveryActive || sawInProgressDuringDiscovery) {
+            latestRebuildDiscoveryUntil.current = 0;
+            settled = true;
+            return;
+          }
+        }
       } catch (error) {
         if (cancelled) return;
-        setLatestRebuildStatus((current) => ({
-          ...current,
-          loading: false,
-          error: readableError(error),
-        }));
+        hasPolled = true;
+        consecutiveReadFailures += 1;
+        const message = readableError(error);
+        const current = latestRebuildStatusRef.current;
+        if (current.loading || current.error !== message) {
+          const next = { ...current, loading: false, error: message };
+          latestRebuildStatusRef.current = next;
+          setLatestRebuildStatus(next);
+        }
+        if (consecutiveReadFailures >= 3) {
+          settled = true;
+          return;
+        }
+      } finally {
+        inFlight = false;
       }
-      if (cancelled) return;
+      if (cancelled || settled) return;
       const discoveryActive = Date.now() < latestRebuildDiscoveryUntil.current;
-      timer = window.setTimeout(() => void poll(), discoveryActive ? 1500 : 15_000);
+      scheduleNext(discoveryActive ? 1500 : 15_000);
     };
-    void poll();
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        clearScheduledTimer();
+        return;
+      }
+      if (cancelled || inFlight) return;
+      // A settled poll re-checks once on return so rebuilds started while hidden still surface.
+      if (settled) {
+        settled = false;
+        consecutiveReadFailures = 0;
+        void poll();
+        return;
+      }
+      const shouldResume = !hasPolled
+        || lastStateWasInProgress
+        || Date.now() < latestRebuildDiscoveryUntil.current
+        || (consecutiveReadFailures > 0 && consecutiveReadFailures < 3);
+      if (shouldResume) {
+        void poll();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    if (!document.hidden) {
+      void poll();
+    }
     return () => {
       cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
+      clearScheduledTimer();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [latestRebuildPollEpoch]);
+  }, [latestRebuildPollEpoch, isManualRebuildMonitored]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => void reload(), 0);
@@ -540,7 +690,7 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
       setEditorBusy(false);
       setMobileNavigationOpen(false);
       if (focusWorkspace) {
-        window.requestAnimationFrame(() => document.getElementById('studio-main')?.focus());
+        window.requestAnimationFrame(() => document.getElementById('main-content')?.focus());
       }
     });
   };
@@ -623,7 +773,7 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
 
   return (
     <div className="studio-shell">
-      <a className="studio-skip-link" href="#studio-main">Ana içeriğe geç</a>
+      <a className="studio-skip-link" href="#main-content">Ana içeriğe geç</a>
       <aside ref={mobileNavigationRef} id="studio-navigation" className={`studio-sidebar${mobileNavigationOpen ? ' studio-sidebar--open' : ''}`}>
         <div className="studio-brand"><a href="/" aria-label="ACKaraca sitesine git"><img src="/AC-KARACA.svg" alt="" aria-hidden="true" /><strong>Content studio</strong></a><small>Private editorial system</small></div>
         <nav aria-label="Stüdyo bölümleri">
@@ -638,7 +788,7 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
           <strong>ACK / Studio</strong>
           <button type="button" className="studio-text-button" onClick={refreshStudio} disabled={loading}>Yenile</button>
         </header>
-        <main id="studio-main" tabIndex={-1}>
+        <StudioMain>
           {loadErrors.length ? <div className="studio-message studio-message--error" role="alert"><strong>Bazı veri kaynakları yüklenemedi.</strong><ul>{loadErrors.map((item) => <li key={item}>{item}</li>)}</ul><button type="button" className="studio-text-button" onClick={refreshStudio}>Yeniden dene</button></div> : null}
           {actionError ? <p className="studio-message studio-message--error" role="alert">{actionError}</p> : null}
           {actionSuccess ? <p className="studio-message studio-message--success" role="status">{actionSuccess}</p> : null}
@@ -668,13 +818,13 @@ export const StudioWorkspace = ({ userEmail, onLogout }: StudioWorkspaceProps) =
           {!editorVisible && section === 'dashboard' ? <Dashboard projects={projects.valid} journal={journal.valid} inquiries={inquiries.valid} onNavigate={navigate} onSeed={() => setSeedOpen(true)} onManualRebuild={() => void triggerRebuild({ reason: 'manual' })} /> : null}
           {!editorVisible && section === 'projects' ? <ProjectList projects={projects.valid} loading={loading} onNew={() => setProjectEditor(null)} onEdit={setProjectEditor} onStatusAction={(kind, item) => setStatusTarget({ kind, item })} /> : null}
           {!editorVisible && section === 'journal' ? <JournalList entries={journal.valid} loading={loading} onNew={() => setJournalEditor(null)} onEdit={setJournalEditor} onStatusAction={(kind, item) => setStatusTarget({ kind, item })} /> : null}
-          {!editorVisible && section === 'settings' ? (settingsLoading ? <div className="studio-list-loading">Ayarlar yükleniyor…</div> : settingsSource === 'error' ? <div className="studio-empty-state"><strong>Site ayarları doğrulanamadı.</strong><p>Olası bir mevcut kaydın fallback ile üzerine yazılmasını önlemek için editör kapalı tutuldu.</p><button type="button" className="studio-button studio-button--primary" onClick={refreshStudio}>Yeniden dene</button></div> : <SettingsEditor key={`${settingsSource}-${JSON.stringify(settings)}`} initial={settings} source={settingsSource} onSaved={(saved) => {
+          {!editorVisible && section === 'settings' ? (settingsLoading ? <div className="studio-list-loading"><h1 className="sr-only">Site ayarları</h1>Ayarlar yükleniyor…</div> : settingsSource === 'error' ? <div className="studio-empty-state"><h1 className="sr-only">Site ayarları</h1><strong>Site ayarları doğrulanamadı.</strong><p>Olası bir mevcut kaydın fallback ile üzerine yazılmasını önlemek için editör kapalı tutuldu.</p><button type="button" className="studio-button studio-button--primary" onClick={refreshStudio}>Yeniden dene</button></div> : <SettingsEditor key={`${settingsSource}-${JSON.stringify(settings)}`} initial={settings} source={settingsSource} onSaved={(saved) => {
             setSettings(saved);
             setSettingsSource('firestore');
             discoverAutomaticRebuild();
           }} onDirtyChange={setEditorDirty} onBusyChange={handleEditorBusy} />) : null}
           {!editorVisible && section === 'inbox' ? <InboxPanel inquiries={inquiries.valid} loading={loading} loadingMore={inquiriesLoadingMore} hasMore={inquiriesHaveMore} onLoadMore={() => void loadMoreInquiries()} onUpdated={(updated) => setInquiries((current) => ({ ...current, valid: current.valid.map((record) => record.documentId === updated.documentId ? updated : record) }))} onDeleted={(documentId) => setInquiries((current) => ({ ...current, valid: current.valid.filter((record) => record.documentId !== documentId) }))} /> : null}
-        </main>
+        </StudioMain>
       </div>
 
       <ConfirmDialog open={discardOpen} title="Kaydedilmemiş değişiklikler var" description="Bu görünümden ayrılırsanız son değişiklikler kaybolacak. Bu işlem geri alınamaz." confirmLabel="Değişiklikleri bırak" danger onClose={() => { setDiscardOpen(false); pendingTransition.current = null; }} onConfirm={() => {

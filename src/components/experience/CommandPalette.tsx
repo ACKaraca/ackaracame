@@ -56,6 +56,7 @@ export interface CommandPaletteLabels {
   navigation: string;
   projects: string;
   empty: string;
+  resultsCount?: (count: number) => string;
 }
 
 export interface CommandPaletteProps {
@@ -80,6 +81,8 @@ interface IndexedResult {
   originalIndex: number;
 }
 
+const defaultResultsCount = (count: number) => `${count} sonuç bulundu.`;
+
 const DEFAULT_LABELS: CommandPaletteLabels = {
   trigger: 'Hızlı arama',
   shortcut: '⌘ K',
@@ -90,6 +93,7 @@ const DEFAULT_LABELS: CommandPaletteLabels = {
   navigation: 'Sayfalar',
   projects: 'Projeler',
   empty: 'Eşleşen bir sonuç bulunamadı.',
+  resultsCount: defaultResultsCount,
 };
 
 const defaultProjectHref = (project: CommandPaletteProject) =>
@@ -157,9 +161,14 @@ function resultScore(item: IndexedResult, query: string, tokens: readonly string
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(
     container.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])',
     ),
-  ).filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
+  ).filter(
+    (element) =>
+      !element.hasAttribute('hidden') &&
+      element.getAttribute('aria-hidden') !== 'true' &&
+      element.getAttribute('tabindex') !== '-1',
+  );
 }
 
 export function CommandPalette({
@@ -182,6 +191,7 @@ export function CommandPalette({
   const isOpen = controlledOpen ?? internalOpen;
   const labels = useMemo(() => ({ ...DEFAULT_LABELS, ...labelOverrides }), [labelOverrides]);
   const instanceId = useId().replace(/:/g, '');
+  const backdropRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -283,9 +293,27 @@ export function CommandPalette({
   }, [setOpen]);
 
   useEffect(() => {
+    if (!isOpen || resolvedActiveIndex < 0) return;
+    const activeOption = dialogRef.current?.querySelector<HTMLElement>(
+      `[data-result-index="${resolvedActiveIndex}"]`,
+    );
+    activeOption?.scrollIntoView?.({ block: 'nearest' });
+  }, [isOpen, resolvedActiveIndex]);
+
+  useEffect(() => {
     if (!isOpen) return undefined;
 
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const backdrop = backdropRef.current;
+    const inertSiblings: HTMLElement[] = [];
+    if (backdrop) {
+      Array.from(document.body.children).forEach((child) => {
+        if (child === backdrop || !(child instanceof HTMLElement)) return;
+        if (child.hasAttribute('inert')) return;
+        child.setAttribute('inert', '');
+        inertSiblings.push(child);
+      });
+    }
     inputRef.current?.focus();
     inputRef.current?.select();
 
@@ -318,6 +346,7 @@ export function CommandPalette({
       }
 
       if (event.key === 'Enter' && !event.isComposing) {
+        if (document.activeElement !== inputRef.current) return;
         const selectedIndex = activeIndexRef.current;
         if (selectedIndex < 0 || selectedIndex >= resultsRef.current.length) return;
         event.preventDefault();
@@ -349,6 +378,7 @@ export function CommandPalette({
     document.addEventListener('keydown', handleDialogKeyboard);
 
     return () => {
+      inertSiblings.forEach((element) => element.removeAttribute('inert'));
       document.removeEventListener('focusin', handleFocusIn);
       document.removeEventListener('keydown', handleDialogKeyboard);
       const previousFocus = previousFocusRef.current;
@@ -372,6 +402,11 @@ export function CommandPalette({
 
   const navigationResults = results.filter((result) => result.kind === 'navigation');
   const projectResults = results.filter((result) => result.kind === 'project');
+  const resultsId = `experience-command-palette-${instanceId}-results`;
+  const hasResults = results.length > 0;
+  const resultsStatusText = hasResults
+    ? (labels.resultsCount ?? defaultResultsCount)(results.length)
+    : labels.empty;
   const activeResultId =
     resolvedActiveIndex >= 0 && results[resolvedActiveIndex]
       ? `experience-command-palette-${instanceId}-result-${resolvedActiveIndex}`
@@ -397,6 +432,7 @@ export function CommandPalette({
         onFocus={() => setActiveIndex(resultIndex)}
         onMouseMove={() => setActiveIndex(resultIndex)}
         role="option"
+        tabIndex={-1}
       >
         <span className="experience-command-palette-option-icon" aria-hidden="true">
           {result.kind === 'project' ? '↗' : '→'}
@@ -420,6 +456,7 @@ export function CommandPalette({
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) close();
       }}
+      ref={backdropRef}
     >
       <div
         aria-label={labels.dialog}
@@ -440,8 +477,8 @@ export function CommandPalette({
           <input
             aria-activedescendant={activeResultId}
             aria-autocomplete="list"
-            aria-controls={`experience-command-palette-${instanceId}-results`}
-            aria-expanded="true"
+            aria-controls={hasResults ? resultsId : undefined}
+            aria-expanded={hasResults}
             className="experience-command-palette-input"
             id={`experience-command-palette-${instanceId}-input`}
             onChange={(event) => {
@@ -456,20 +493,29 @@ export function CommandPalette({
             value={query}
           />
           <button
-            aria-label={labels.close}
             className="experience-command-palette-close"
             onClick={close}
             type="button"
           >
-            <span aria-hidden="true">Esc</span>
+            <span>Esc</span>{' '}
+            <span className="experience-command-palette-sr-only">{`— ${labels.close}`}</span>
           </button>
         </div>
 
-        {results.length > 0 ? (
+        <p
+          aria-atomic="true"
+          aria-live="polite"
+          className="experience-command-palette-sr-only"
+          role="status"
+        >
+          {resultsStatusText}
+        </p>
+
+        {hasResults ? (
           <div
             aria-label={labels.dialog}
             className="experience-command-palette-results"
-            id={`experience-command-palette-${instanceId}-results`}
+            id={resultsId}
             role="listbox"
           >
             {navigationResults.length > 0 ? (
@@ -478,12 +524,13 @@ export function CommandPalette({
                 className="experience-command-palette-group"
                 role="group"
               >
-                <h2
+                <div
                   className="experience-command-palette-group-title"
                   id={`experience-command-palette-${instanceId}-navigation-heading`}
+                  role="presentation"
                 >
                   {labels.navigation}
-                </h2>
+                </div>
                 {navigationResults.map(renderResult)}
               </section>
             ) : null}
@@ -493,18 +540,19 @@ export function CommandPalette({
                 className="experience-command-palette-group"
                 role="group"
               >
-                <h2
+                <div
                   className="experience-command-palette-group-title"
                   id={`experience-command-palette-${instanceId}-projects-heading`}
+                  role="presentation"
                 >
                   {labels.projects}
-                </h2>
+                </div>
                 {projectResults.map(renderResult)}
               </section>
             ) : null}
           </div>
         ) : (
-          <p className="experience-command-palette-empty" role="status">
+          <p className="experience-command-palette-empty">
             {labels.empty}
           </p>
         )}
@@ -524,6 +572,7 @@ export function CommandPalette({
         <button
           aria-expanded={isOpen}
           aria-haspopup="dialog"
+          aria-label={labels.trigger}
           className="experience-command-palette-trigger"
           onClick={() => setOpen(true)}
           type="button"
