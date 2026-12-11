@@ -31,8 +31,9 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const restoreFocusOnCloseRef = useRef(true);
   const isNavItemActive = (href: string) => location === href || location.startsWith(`${href}/`);
-  const closeForNavigation = () => {
-    restoreFocusOnCloseRef.current = false;
+  // Tapping the current page does not navigate, so focus must still return to the menu button.
+  const closeForNavigation = (href: string) => {
+    restoreFocusOnCloseRef.current = isNavItemActive(href);
     setMenuOpen(false);
   };
 
@@ -178,7 +179,7 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
                 key={item.href}
                 href={localeHref(item.href)}
                 aria-current={isActive ? 'page' : undefined}
-                onClick={closeForNavigation}
+                onClick={() => closeForNavigation(item.href)}
                 style={{ '--nav-i': index } as React.CSSProperties}
               >
                 <span>0{index + 1}</span>{item[locale]}
@@ -188,7 +189,7 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
           <Link
             href={localeHref('/')}
             className="mobile-nav__corridor"
-            onClick={closeForNavigation}
+            onClick={() => closeForNavigation('/')}
             style={{ '--nav-i': navigation.length } as React.CSSProperties}
           >
             <span>0{navigation.length + 1}</span>

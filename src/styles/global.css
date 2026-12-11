@@ -698,9 +698,6 @@ html[data-theme='dark'] .button--primary {
   transition: opacity 380ms var(--ease-out), visibility 0s linear 380ms;
 }
 
-.mobile-nav[hidden] {
-  display: none;
-}
 
 .mobile-nav--open {
   opacity: 1;
