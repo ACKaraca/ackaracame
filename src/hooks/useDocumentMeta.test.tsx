@@ -1,5 +1,7 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
+import type { PropsWithChildren } from 'react';
 import { vi } from 'vitest';
+import { AppPreferencesProvider, useAppPreferences } from '../context/AppPreferences';
 import { useDocumentMeta } from './useDocumentMeta';
 
 const alternate = (hrefLang: string) =>
@@ -11,6 +13,13 @@ const structuredDataScript = () =>
 describe('useDocumentMeta locale metadata', () => {
   beforeEach(() => {
     document.head.innerHTML = '';
+    window.localStorage.clear();
+    delete document.documentElement.dataset.langLock;
+    document.documentElement.lang = 'tr';
+  });
+
+  afterEach(() => {
+    delete document.documentElement.dataset.langLock;
   });
 
   afterEach(() => {
@@ -137,5 +146,37 @@ describe('useDocumentMeta locale metadata', () => {
 
     unmount();
     expect(structuredDataScript()).toBeNull();
+  });
+
+  it('locks documentElement.lang via contentLocale and prevents AppPreferencesProvider from overwriting it', () => {
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <AppPreferencesProvider defaultLocale="en">{children}</AppPreferencesProvider>
+    );
+
+    const { result, unmount } = renderHook(() => {
+      const prefs = useAppPreferences();
+      useDocumentMeta({
+        title: 'Studio TOTP kurulumu — ACKaraca',
+        description: 'Yönetici hesabı için tek seferlik TOTP ikinci faktör kurulumu.',
+        path: '/studio/setup',
+        locale: prefs.locale,
+        contentLocale: 'tr',
+        noIndex: true,
+      });
+      return prefs;
+    }, { wrapper });
+
+    expect(document.documentElement.lang).toBe('tr');
+    expect(document.documentElement.dataset.langLock).toBe('tr');
+    expect(document.querySelector('meta[property="og:locale"]')).toHaveAttribute('content', 'tr_TR');
+
+    act(() => {
+      result.current.setLocale('en');
+    });
+    expect(document.documentElement.lang).toBe('tr');
+
+    unmount();
+    expect(document.documentElement.dataset.langLock).toBeUndefined();
+    expect(document.documentElement.lang).toBe('en');
   });
 });

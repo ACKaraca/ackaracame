@@ -134,4 +134,23 @@ describe('SiteHeader locale-aware navigation', () => {
     expect(within(dialog).getByRole('link', { name: /Profile/i })).not.toHaveAttribute('aria-current');
     expect(within(dialog).getByRole('link', { name: /3D view/i })).not.toHaveAttribute('aria-current');
   });
+
+  it('sets lang="tr" on the locale toggle for English routes and lang="en" for Turkish routes', () => {
+    const { unmount } = renderEnglishHeader();
+    const toTurkish = screen.getByRole('button', { name: 'Türkçeye geç' });
+    expect(toTurkish).toHaveAttribute('lang', 'tr');
+    expect(toTurkish).toHaveClass('locale-button');
+    unmount();
+
+    render(
+      <Router>
+        <AppPreferencesProvider routeLocale="tr">
+          <SiteHeader settings={siteSettings} projects={portfolioProjects} journal={journalEntries} />
+        </AppPreferencesProvider>
+      </Router>,
+    );
+    const toEnglish = screen.getByRole('button', { name: 'Switch to English' });
+    expect(toEnglish).toHaveAttribute('lang', 'en');
+    expect(toEnglish).toHaveClass('locale-button');
+  });
 });

@@ -4,6 +4,7 @@ import { localize, useAppPreferences } from '../context/AppPreferences';
 import { useContent } from '../context/Content';
 import { journalEntryPath } from '../domain/contentTypes';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { uiCopy } from '../lib/uiCopy';
 
 const copy = {
   tr: {
@@ -14,8 +15,6 @@ const copy = {
     empty: 'İlk yazı hazırlanıyor. Bu sırada laboratuvardaki aktif deneyleri inceleyebilirsiniz.',
     lab: 'Laboratuvara geç',
     german: 'Almanca yolculuğu',
-    journal: 'Journal',
-    release: 'Sürüm notu',
   },
   en: {
     eyebrow: 'Journal / working notes',
@@ -25,8 +24,6 @@ const copy = {
     empty: 'The first entry is being prepared. Explore the active experiments in the Lab in the meantime.',
     lab: 'Open the Lab',
     german: 'German journey',
-    journal: 'Journal',
-    release: 'Release note',
   },
 } as const;
 
@@ -55,14 +52,14 @@ export default function JournalPage() {
       <section className="section field-notes" aria-labelledby="journal-archive-title">
         <div className="shell">
           <header className="section-heading section-heading--split">
-            <div><span className="eyebrow">01 / Archive</span><h2 id="journal-archive-title">{t.archive}</h2></div>
+            <div><span className="eyebrow">{uiCopy[locale].journal.archiveEyebrow}</span><h2 id="journal-archive-title">{t.archive}</h2></div>
             <BookOpen aria-hidden="true" />
           </header>
           {journal.length ? (
             <div className="field-notes__grid">
               {journal.map((entry) => (
                 <Link key={entry.slug} href={journalEntryPath(entry)}>
-                  <span>{entry.publishedAt?.slice(0, 10)} · {entry.entryType === 'release-note' ? t.release : t.journal}</span>
+                  <span>{entry.publishedAt?.slice(0, 10)} · {uiCopy[locale].journal.entryTypes[entry.entryType]}</span>
                   <h3>{localize(entry.title, locale)}</h3>
                   <p>{localize(entry.excerpt, locale)}</p>
                   <ArrowUpRight aria-hidden="true" />
