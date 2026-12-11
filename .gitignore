@@ -29,6 +29,7 @@ node_modules/
 !.env.example
 functions/.env.*
 !functions/.env.example
+functions/.secret.local
 
 # Firebase ve güvenlik dosyaları
 users.json

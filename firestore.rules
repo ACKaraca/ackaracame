@@ -499,6 +499,22 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // German study data is owner-only. Visitors get an allow-listed projection
+    // from the getPublicLearningTrack callable, never a direct read.
+    match /learning/almanca/{kind}/{docId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && kind in ['units', 'cards', 'errors', 'checks', 'days']
+        && docId.size() <= 100
+        && docId.matches('^[a-z0-9]+(-[a-z0-9]+)*$')
+        && request.resource.data.id == docId
+        && (kind != 'checks' || request.resource.data.isPublic is bool)
+        && (kind != 'days'
+          || (request.resource.data.minutes is int
+            && request.resource.data.minutes >= 0
+            && request.resource.data.minutes <= 1440));
+    }
+
     match /migrationBackups/{document=**} {
       allow read, write: if false;
     }

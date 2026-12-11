@@ -1,0 +1,202 @@
+import { Suspense, lazy, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useAppPreferences } from '../context/AppPreferences';
+import {
+  CATEGORY_LABELS,
+  DEADLINE,
+  VOLUMES,
+  addDays,
+  currentStreak,
+  dateKey,
+  daysBetween,
+  formatMinutes,
+  volumeProgress,
+  type PublicLearning,
+} from '../domain/learning';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { LOCAL_DEV, loadPublicLearning } from '../lib/learning/backend';
+import '../styles/learning.css';
+
+const OwnerRoot = lazy(() => import('../components/learning/OwnerRoot'));
+
+const OWNER_FLAG = 'almanca-owner';
+const EMPTY: PublicLearning = { units: [], days: [], writings: [] };
+
+const copy = {
+  tr: {
+    title: 'Almanca yolculuğu — Ahmet Cem Karaca',
+    description: 'Sıfırdan C1 Almancaya: dört ciltlik kitabın ünite ünite ilerlemesi, günlük çalışma takvimi ve düzeltmeleriyle yazılar.',
+    eyebrow: 'Journal / Almanca',
+    left: (days: number) => <>Dil belgesine <em>{days} gün</em>.</>,
+    pending: <>Dil belgesine <em>geri sayım</em>.</>,
+    intro: 'Sıfırdan C1 Almanca. Belgenin son günü 30 Nisan 2027; sınav hedefi mart ortası.',
+    book: 'Kitap',
+    volume: 'Cilt',
+    days: 'Günler',
+    streak: (count: number) => `${count} gün üst üste`,
+    total: 'toplam',
+    review: 'tekrar günü',
+    writings: 'Yazılar',
+    error: 'İlerleme şu an yüklenemedi.',
+    owner: 'Sahip girişi',
+    locale: 'tr-TR',
+  },
+  en: {
+    title: 'German journey — Ahmet Cem Karaca',
+    description: 'From zero to C1 German: unit-by-unit progress through a four-volume course book, a daily study calendar, and corrected writing.',
+    eyebrow: 'Journal / German',
+    left: (days: number) => <><em>{days} days</em> to the language certificate.</>,
+    pending: <>Counting down to the <em>language certificate</em>.</>,
+    intro: 'German from zero to C1. The certificate is due 30 April 2027; the exam target is mid-March.',
+    book: 'Book',
+    volume: 'Volume',
+    days: 'Days',
+    streak: (count: number) => `${count}-day streak`,
+    total: 'total',
+    review: 'review day',
+    writings: 'Writing',
+    error: 'Progress could not be loaded right now.',
+    owner: 'Owner sign-in',
+    locale: 'en-GB',
+  },
+} as const;
+
+// The page is prerendered, so anything read from the browser waits for hydration.
+const subscribeNever = () => () => undefined;
+const useBrowserValue = <T,>(read: () => T, onServer: T) => useSyncExternalStore(subscribeNever, read, () => onServer);
+const readOwnerAsked = () => (LOCAL_DEV
+  ? new URLSearchParams(window.location.search).has('sahip')
+  : window.sessionStorage.getItem(OWNER_FLAG) === '1');
+
+const level = (minutes: number) => (minutes <= 0 ? 0 : minutes < 60 ? 1 : minutes < 180 ? 2 : minutes < 300 ? 3 : 4);
+
+export default function LearningPage() {
+  const { locale } = useAppPreferences();
+  const t = copy[locale];
+  const today = useBrowserValue<string | null>(dateKey, null);
+  const asked = useBrowserValue(readOwnerAsked, false);
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const owner = choice ?? asked;
+  const [data, setData] = useState<PublicLearning>(EMPTY);
+  const [failed, setFailed] = useState(false);
+
+  useDocumentMeta({ title: t.title, description: t.description, path: '/journal/almanca-yolculugu', locale });
+
+  useEffect(() => {
+    if (owner) return undefined;
+    let active = true;
+    loadPublicLearning()
+      .then((loaded) => { if (active && loaded) setData(loaded); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [owner]);
+
+  const ownerReady = useCallback(() => window.sessionStorage.setItem(OWNER_FLAG, '1'), []);
+  const ownerExit = useCallback(() => {
+    window.sessionStorage.removeItem(OWNER_FLAG);
+    setChoice(false);
+  }, []);
+
+  if (owner) {
+    return (
+      <main id="main-content" tabIndex={-1} className="page almanca">
+        <Suspense fallback={<p className="almanca-owner almanca-note" aria-busy="true">Yükleniyor…</p>}>
+          <OwnerRoot onReady={ownerReady} onExit={ownerExit} />
+        </Suspense>
+      </main>
+    );
+  }
+
+  const minutesByDate = new Map(data.days.map((day) => [day.date, day.minutes]));
+  const totalMinutes = data.days.reduce((sum, day) => sum + day.minutes, 0);
+  const streak = today ? currentStreak(data.days, today) : 0;
+  const dayLabel = new Intl.DateTimeFormat(t.locale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+  return (
+    <main id="main-content" tabIndex={-1} className="page almanca">
+      <header className="page-hero shell">
+        <span className="eyebrow">{t.eyebrow}</span>
+        <div className="page-hero__grid">
+          <h1>{today ? t.left(Math.max(0, daysBetween(today, DEADLINE))) : t.pending}</h1>
+          <p>{t.intro}</p>
+        </div>
+      </header>
+
+      <div className="shell almanca-public">
+        {failed ? <p className="almanca-note" role="status">{t.error}</p> : null}
+
+        <section aria-labelledby="almanca-book">
+          <h2 id="almanca-book">{t.book}</h2>
+          <ul className="almanca-volumes">
+            {volumeProgress(data.units).map((volume) => {
+              const done = volume.units.filter((state) => state === 'done').length;
+              return (
+                <li key={volume.volume}>
+                  <span className="almanca-volumes__name">{t.volume} {volume.volume}<i>{volume.level}</i></span>
+                  <span className="almanca-volumes__bar" role="img" aria-label={`${t.volume} ${volume.volume}: ${done}/${volume.units.length}`}>
+                    {volume.units.map((state, index) => <b key={index} data-state={state} />)}
+                  </span>
+                  <span className="almanca-volumes__count">{done}/{volume.units.length}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section aria-labelledby="almanca-days">
+          <h2 id="almanca-days">{t.days}</h2>
+          <p className="almanca-figures">
+            <strong>{t.streak(streak)}</strong>
+            <span>{formatMinutes(totalMinutes)} {t.total}</span>
+          </p>
+          <div className="almanca-calendar">
+            {VOLUMES.map((volume) => (
+              <div key={volume.volume} style={{ flexGrow: volume.days / 7 }}>
+                <span>{volume.level}</span>
+                <ol>
+                  {Array.from({ length: volume.days }, (_, index) => {
+                    const date = addDays(volume.start, index);
+                    const minutes = minutesByDate.get(date) ?? 0;
+                    const review = index % 7 === 6;
+                    return (
+                      <li
+                        key={date}
+                        data-level={level(minutes)}
+                        data-review={review || undefined}
+                        data-today={date === today || undefined}
+                        title={`${dayLabel.format(new Date(`${date}T00:00:00Z`))}${minutes ? ` · ${formatMinutes(minutes)}` : ''}${review ? ` · ${t.review}` : ''}`}
+                      />
+                    );
+                  })}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {data.writings.length ? (
+          <section aria-labelledby="almanca-writings">
+            <h2 id="almanca-writings">{t.writings}</h2>
+            {data.writings.map((writing) => (
+              <article key={writing.id} className="almanca-writing">
+                <p className="almanca-writing__task">{writing.prompt}</p>
+                <p className="almanca-german" lang="de">{writing.transcript}</p>
+                {writing.corrections.length ? (
+                  <ul className="almanca-corrections">
+                    {writing.corrections.map((item, index) => (
+                      <li key={index}>
+                        <span lang="de"><del>{item.wrong}</del> <ins>{item.correct}</ins></span>
+                        <small>{CATEGORY_LABELS[item.category]}{locale === 'tr' ? `: ${item.note}` : ''}</small>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </article>
+            ))}
+          </section>
+        ) : null}
+
+        <button type="button" className="almanca-link almanca-owner-link" onClick={() => setChoice(true)}>{t.owner}</button>
+      </div>
+    </main>
+  );
+}

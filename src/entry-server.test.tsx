@@ -45,6 +45,8 @@ describe('localized static portfolio output', () => {
     expect(staticPaths).toContain('/en/work');
     expect(staticPaths).toContain('/journal');
     expect(staticPaths).toContain('/en/journal');
+    expect(staticPaths).toContain('/journal/almanca-yolculugu');
+    expect(staticPaths).toContain('/en/journal/almanca-yolculugu');
     expect(staticPaths).toContain('/en/work/attalus');
     expect(staticPaths).not.toContain('/en/wheretogo/privacy');
   });
@@ -63,5 +65,14 @@ describe('localized static portfolio output', () => {
     expect(findPublishedEntryForPath([labNote, releaseNote], '/journal/published-release-note')).toBe(releaseNote);
     expect(findPublishedEntryForPath([labNote], '/journal/published-lab-note')).toBeUndefined();
     expect(findPublishedEntryForPath([releaseNote], '/lab/published-release-note')).toBeUndefined();
+  });
+
+  it('prerenders the German journey as the visitor face, without a dated number or owner tools', () => {
+    const html = render('/journal/almanca-yolculugu');
+    expect(html).toContain('Dil belgesine');
+    expect(html).toContain('Cilt 4');
+    expect(html).not.toMatch(/[0-9]+ gün<\/em>/u);
+    expect(html).not.toContain('Çalışmayı başlat');
+    expect(render('/en/journal/almanca-yolculugu')).toContain('language certificate');
   });
 });

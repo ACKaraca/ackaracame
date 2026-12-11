@@ -1,0 +1,578 @@
+/* /journal/almanca-yolculugu. Meridian v3 tokens only; German text is always set in the serif. */
+
+.almanca {
+  padding-bottom: clamp(4rem, 9vw, 7rem);
+}
+
+.almanca h1 em {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.almanca-german {
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  line-height: 1.7;
+  color: var(--ink);
+  max-width: 40ch;
+}
+
+.almanca-note {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.almanca-error {
+  color: var(--danger);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.almanca-link {
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.almanca-link:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+/* Corrections: what was written, then what it should be */
+
+.almanca-corrections {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.almanca-corrections li {
+  display: grid;
+  gap: 0.2rem;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--line-strong);
+}
+
+.almanca-corrections span {
+  font-family: var(--serif);
+  font-size: 1.12rem;
+  line-height: 1.5;
+}
+
+.almanca-corrections small {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.almanca del {
+  color: var(--danger);
+  text-decoration-thickness: 1px;
+}
+
+.almanca ins {
+  color: var(--signal);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* Visitor face */
+
+.almanca-public {
+  display: grid;
+  gap: clamp(3rem, 7vw, 5rem);
+  max-width: 52rem;
+  margin-inline: auto;
+}
+
+.almanca-public > section {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.almanca-public h2 {
+  font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+  font-weight: 740;
+  letter-spacing: -0.025em;
+}
+
+.almanca-volumes {
+  display: grid;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.almanca-volumes li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.45rem 1rem;
+  align-items: baseline;
+}
+
+.almanca-volumes__name {
+  font-weight: 650;
+}
+
+.almanca-volumes__name i {
+  margin-left: 0.6rem;
+  color: var(--ink-faint);
+  font-style: normal;
+  font-weight: 500;
+}
+
+.almanca-volumes__count {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.almanca-volumes__bar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  gap: 3px;
+}
+
+.almanca-volumes__bar b {
+  flex: 1;
+  height: 0.85rem;
+  border-radius: 2px;
+  background: var(--bg-deep);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.almanca-volumes__bar b[data-state='started'] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.almanca-volumes__bar b[data-state='done'] {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.almanca-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  align-items: baseline;
+}
+
+.almanca-figures strong {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.almanca-figures span {
+  color: var(--ink-soft);
+}
+
+/* 98 days: one column a week, the bottom row is the review day */
+
+.almanca-calendar {
+  display: flex;
+  gap: clamp(0.4rem, 1.6vw, 1rem);
+}
+
+.almanca-calendar > div {
+  flex-basis: 0;
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.almanca-calendar span {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+}
+
+.almanca-calendar ol {
+  display: grid;
+  grid-template-rows: repeat(7, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.almanca-calendar li {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--bg-deep);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.almanca-calendar li[data-review] {
+  border-radius: 50%;
+}
+
+.almanca-calendar li[data-level='1'] { background: color-mix(in srgb, var(--accent) 28%, var(--bg)); box-shadow: none; }
+.almanca-calendar li[data-level='2'] { background: color-mix(in srgb, var(--accent) 52%, var(--bg)); box-shadow: none; }
+.almanca-calendar li[data-level='3'] { background: color-mix(in srgb, var(--accent) 78%, var(--bg)); box-shadow: none; }
+.almanca-calendar li[data-level='4'] { background: var(--accent); box-shadow: none; }
+
+.almanca-calendar li[data-today] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.almanca-writing {
+  display: grid;
+  gap: 0.9rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.almanca-writing__task {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  max-width: 60ch;
+}
+
+.almanca-owner-link {
+  justify-self: start;
+}
+
+/* Owner face: one column, thumb-sized targets */
+
+.almanca-owner {
+  display: grid;
+  gap: 1.1rem;
+  width: min(30rem, calc(100vw - 2rem));
+  margin-inline: auto;
+}
+
+.almanca-owner > .almanca-link {
+  justify-self: start;
+}
+
+.almanca-owner h1 {
+  font-size: clamp(1.6rem, 6vw, 2.1rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.almanca-owner h2 {
+  margin-top: 0.5rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.almanca-main {
+  width: 100%;
+  min-height: 3.6rem;
+  font-size: 1.05rem;
+}
+
+.almanca-main:has(input:focus-visible) {
+  outline: 2px solid var(--signal);
+  outline-offset: 4px;
+}
+
+.almanca-owner :is(select, textarea, input:not([type='checkbox'], [type='radio'], [type='file'])) {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.8rem;
+  background: var(--bg-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.almanca-owner :is(select, textarea, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 0.8rem;
+}
+
+.almanca-owner textarea {
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.almanca-field,
+.almanca-form label {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.almanca-check {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.almanca-check input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--accent);
+}
+
+.almanca-menu {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+
+.almanca-menu a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 1.15rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.08rem;
+  font-weight: 650;
+}
+
+.almanca-menu a:hover {
+  color: var(--accent);
+}
+
+.almanca-menu span {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.almanca-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin-top: 1rem;
+}
+
+.almanca-photos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.almanca-photos li {
+  position: relative;
+}
+
+.almanca-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 0.6rem;
+  border: 1px solid var(--line);
+}
+
+.almanca-photos button {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--inverse-bg);
+  color: var(--inverse-ink);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.almanca-list {
+  display: grid;
+  margin: 1rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.almanca-list button {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.95rem 0.25rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.almanca-list button span:last-child {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.almanca-player {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.almanca-player fieldset,
+.almanca-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.almanca-player fieldset label,
+.almanca-chips label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.6rem;
+  padding: 0 0.95rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.almanca-player fieldset label:has(input:checked),
+.almanca-chips label:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.almanca-player fieldset label:has(input:focus-visible),
+.almanca-chips label:has(input:focus-visible) {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+}
+
+.almanca-diff del {
+  text-decoration: line-through;
+}
+
+.almanca-notes {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  line-height: 1.55;
+}
+
+.almanca-hold {
+  min-height: 5rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.almanca-hold[data-recording] {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+  box-shadow: none;
+}
+
+.almanca-card {
+  display: grid;
+  gap: 0.7rem;
+  align-content: center;
+  justify-items: center;
+  width: 100%;
+  min-height: 17rem;
+  padding: 1.75rem 1.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  text-align: center;
+  cursor: pointer;
+}
+
+.almanca-card strong {
+  font-family: var(--serif);
+  font-size: 2.1rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--accent);
+}
+
+.almanca-card small {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.almanca-card em {
+  font-family: var(--serif);
+  font-size: 1.1rem;
+  color: var(--ink-soft);
+}
+
+.almanca-card__wrong {
+  font-family: var(--serif);
+  color: var(--danger);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.almanca-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+}
+
+.almanca-answers .button {
+  min-height: 3.6rem;
+  font-size: 1.05rem;
+}
+
+@media (min-width: 640px) {
+  .almanca-volumes li {
+    grid-template-columns: 9rem 1fr auto;
+    align-items: center;
+  }
+
+  .almanca-volumes__bar {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .almanca-calendar ol {
+    gap: 4px;
+  }
+}

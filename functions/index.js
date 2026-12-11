@@ -63,6 +63,8 @@ import {
   validateRebuildRequest,
   validateSeedCommand
 } from './validation.js';
+import { projectPublicLearning, validatePhotoCheck, validateSpeech } from './learning-validation.js';
+import { AiProviderError, checkPhotos, speechFeedback, synthesizeSpeech } from './learning-ai.js';
 
 initializeApp();
 
@@ -73,6 +75,8 @@ const db = getFirestore();
 const rateLimitSalt = defineSecret('RATE_LIMIT_SALT');
 const siteRebuildWebhookUrl = defineSecret('SITE_REBUILD_WEBHOOK_URL');
 const siteRebuildWebhookToken = defineSecret('SITE_REBUILD_WEBHOOK_TOKEN');
+const geminiApiKey = defineSecret('GEMINI_API_KEY');
+const anthropicApiKey = defineSecret('ANTHROPIC_API_KEY');
 const storageBucket = defineString('ACKARACA_STORAGE_BUCKET');
 const siteRebuildWebhookHost = defineString('SITE_REBUILD_WEBHOOK_HOST', { default: '' });
 const siteRebuildProvider = defineString('SITE_REBUILD_PROVIDER', { default: 'generic' });
@@ -89,6 +93,9 @@ const MAX_INQUIRIES_PER_EMAIL = 3;
 const MAX_INQUIRIES_GLOBAL = 200;
 const PAFTA_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const MAX_PAFTA_LOOKUPS_PER_IP = 30;
+const MAX_LEARNING_LOOKUPS_PER_IP = 60;
+const MAX_LEARNING_AI_CALLS_PER_HOUR = 120;
+const LEARNING_PATH = 'learning/almanca';
 const SEED_LEASE_MS = 10 * 60 * 1000;
 const SEED_MIGRATION_PATH = 'systemMigrations/content-seed-v2';
 const REBUILD_LEASE_MS = 60 * 1000;
@@ -323,21 +330,16 @@ const createRateLimitError = (windowStartMs, windowMs = RATE_LIMIT_WINDOW_MS) =>
   );
 };
 
-const consumePaftaLookupRateLimit = async (request) => {
+const consumeRateLimit = async ({ prefix, subject, windowMs, max }) => {
   const salt = getRateLimitSalt();
-  const nowMs = Date.now();
-  const windowStartMs = Math.floor(nowMs / PAFTA_RATE_LIMIT_WINDOW_MS)
-    * PAFTA_RATE_LIMIT_WINDOW_MS;
-  const ipFingerprint = hmac(salt, getRequestIp(request));
-  const limitRef = db.collection('rateLimits').doc(
-    `pafta-ip-${windowStartMs}-${ipFingerprint}`
-  );
+  const windowStartMs = Math.floor(Date.now() / windowMs) * windowMs;
+  const limitRef = db.collection('rateLimits').doc(`${prefix}-${windowStartMs}-${hmac(salt, subject)}`);
 
   await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(limitRef);
     const state = getRateLimitState(snapshot);
-    if (state.count >= MAX_PAFTA_LOOKUPS_PER_IP) {
-      throw createRateLimitError(windowStartMs, PAFTA_RATE_LIMIT_WINDOW_MS);
+    if (state.count >= max) {
+      throw createRateLimitError(windowStartMs, windowMs);
     }
     transaction.set(limitRef, {
       count: state.count + 1,
@@ -347,6 +349,13 @@ const consumePaftaLookupRateLimit = async (request) => {
     }, { merge: true });
   });
 };
+
+const consumePaftaLookupRateLimit = (request) => consumeRateLimit({
+  prefix: 'pafta-ip',
+  subject: getRequestIp(request),
+  windowMs: PAFTA_RATE_LIMIT_WINDOW_MS,
+  max: MAX_PAFTA_LOOKUPS_PER_IP
+});
 
 const hasValidImageSignature = (contentType, bytes) => {
   if (contentType === 'image/jpeg') {
@@ -2045,3 +2054,98 @@ export const seedContent = onCall({
     skippedCount: seedResult.skippedIds.length
   };
 });
+
+// Visitors never read the learning collections; they get this allow-listed projection.
+export const getPublicLearningTrack = onCall({
+  cors: callableCors,
+  enforceAppCheck: true,
+  consumeAppCheckToken: true,
+  secrets: [rateLimitSalt],
+  region: FUNCTION_REGION,
+  serviceAccount: FUNCTIONS_SERVICE_ACCOUNT,
+  timeoutSeconds: 15,
+  memory: '256MiB',
+  maxInstances: 20
+}, async (request) => {
+  if (request.app?.alreadyConsumed === true) {
+    throw new HttpsError('permission-denied', 'A fresh App Check token is required.');
+  }
+  try {
+    await consumeRateLimit({
+      prefix: 'learning-ip',
+      subject: getRequestIp(request),
+      windowMs: PAFTA_RATE_LIMIT_WINDOW_MS,
+      max: MAX_LEARNING_LOOKUPS_PER_IP
+    });
+    const track = db.doc(LEARNING_PATH);
+    const [units, days, checks] = await Promise.all([
+      track.collection('units').select('id', 'startedAt', 'completedAt').get(),
+      track.collection('days').get(),
+      track.collection('checks').where('isPublic', '==', true).get()
+    ]);
+    const rows = (snapshot) => snapshot.docs.map((doc) => doc.data());
+    return { ok: true, ...projectPublicLearning({ units: rows(units), days: rows(days), checks: rows(checks) }) };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error('Public learning projection failed.', { code: error?.code || 'unknown' });
+    throw new HttpsError('internal', 'The learning track could not be loaded.');
+  }
+});
+
+const runLearningAi = async (request, validate, run) => {
+  if (request.app?.alreadyConsumed === true) {
+    throw new HttpsError('permission-denied', 'A fresh App Check token is required.');
+  }
+  const actor = await assertVerifiedAdmin(request);
+  let input;
+  try {
+    input = validate(request.data || {});
+  } catch (error) {
+    throw toHttpsValidationError(error);
+  }
+  try {
+    await consumeRateLimit({
+      prefix: 'learning-ai',
+      subject: actor.uid,
+      windowMs: RATE_LIMIT_WINDOW_MS,
+      max: MAX_LEARNING_AI_CALLS_PER_HOUR
+    });
+    return { ok: true, ...await run(input) };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    if (error instanceof AiProviderError) throw new HttpsError(error.code, error.message);
+    console.error('Learning AI call failed.', { code: error?.code || 'unknown' });
+    throw new HttpsError('internal', 'The request could not be completed.');
+  }
+};
+
+export const learningCheckPhotos = onCall({
+  cors: callableCors,
+  enforceAppCheck: true,
+  consumeAppCheckToken: true,
+  secrets: [anthropicApiKey, rateLimitSalt],
+  region: FUNCTION_REGION,
+  serviceAccount: FUNCTIONS_SERVICE_ACCOUNT,
+  timeoutSeconds: 180,
+  memory: '512MiB',
+  maxInstances: 3
+}, (request) => runLearningAi(request, validatePhotoCheck, (input) => (
+  checkPhotos({ input, apiKey: anthropicApiKey.value()?.trim() })
+)));
+
+export const learningSpeech = onCall({
+  cors: callableCors,
+  enforceAppCheck: true,
+  consumeAppCheckToken: true,
+  secrets: [geminiApiKey, rateLimitSalt],
+  region: FUNCTION_REGION,
+  serviceAccount: FUNCTIONS_SERVICE_ACCOUNT,
+  timeoutSeconds: 120,
+  memory: '512MiB',
+  maxInstances: 3
+}, (request) => runLearningAi(request, validateSpeech, (input) => {
+  const apiKey = geminiApiKey.value()?.trim();
+  return input.action === 'tts'
+    ? synthesizeSpeech({ text: input.text, apiKey })
+    : speechFeedback({ input, apiKey });
+}));
