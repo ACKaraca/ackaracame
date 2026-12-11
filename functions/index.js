@@ -12,6 +12,7 @@ import { beforeUserCreated, beforeUserSignedIn } from 'firebase-functions/v2/ide
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onObjectFinalized } from 'firebase-functions/v2/storage';
 import { deriveAuditAction, getChangedFields } from './audit.js';
+import { buildCallableCorsOrigins } from './callable-cors.js';
 import {
   parsePinnedCanonicalContentArtifact,
   validateCanonicalContentArtifact
@@ -125,11 +126,10 @@ const MEDIA_DELETE_CAPABILITY_LIFETIME_MS = 2 * 60 * 60 * 1000;
 
 const OWNER_POLICY_PATH = 'systemPolicies/owner-access';
 
-const callableCors = [
-  /^https:\/\/([a-z0-9-]+\.)?ackaraca\.me$/u,
-  /^https:\/\/[a-z0-9-]+\.(web\.app|firebaseapp\.com)$/u,
-  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/u
-];
+const callableCors = buildCallableCorsOrigins({
+  projectId: process.env.GCLOUD_PROJECT,
+  isEmulator: process.env.FUNCTIONS_EMULATOR === 'true'
+});
 
 const serverTimestamp = () => FieldValue.serverTimestamp();
 const ADMIN_MEDIA_MAX_BYTES = 8 * 1024 * 1024;
