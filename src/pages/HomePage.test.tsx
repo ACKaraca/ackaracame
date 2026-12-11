@@ -98,7 +98,7 @@ describe('HomePage corridor overlays and accessibility', () => {
       expect(container.querySelector('.corridor-hud--info')).not.toHaveAttribute('inert');
     });
 
-    // KineticTitle motion.span has no aria-label and is aria-hidden="true".
+    // KineticTitle word span has no aria-label and is aria-hidden="true".
     const titleWord = container.querySelector('.corridor-title__word');
     expect(titleWord).not.toBeNull();
     expect(titleWord).not.toHaveAttribute('aria-label');
@@ -131,9 +131,11 @@ describe('HomePage corridor overlays and accessibility', () => {
     fireEvent.click(titleButton);
 
     const dialog = await screen.findByRole('dialog');
+    expect(dialog.tagName).toBe('ASIDE');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
 
     const closeButton = within(dialog).getByRole('button', { name: 'Close' });
+    expect(closeButton).not.toHaveAttribute('autofocus');
     await waitFor(() => expect(closeButton).toHaveFocus());
 
     // All background corridor containers are inert while .corridor-detail is open.
@@ -191,7 +193,10 @@ describe('HomePage corridor overlays and accessibility', () => {
     const indexLinks = within(dialog).getAllByRole('link');
     await waitFor(() => expect(indexLinks[0]).toHaveFocus());
 
-    // Background controls are inert while the Index toggle stays reachable.
+    // Background controls (including LocaleToggleButton) are inert while the Index toggle stays reachable.
+    const localeToggle = container.querySelector<HTMLButtonElement>('.corridor-hud__actions button[lang]');
+    expect(localeToggle).not.toBeNull();
+    expect(localeToggle).toHaveAttribute('inert');
     expect(indexButton.closest('[inert]')).toBeNull();
     expect(container.querySelector('.corridor-a11y-nav')).toHaveAttribute('inert');
     expect(container.querySelector('.corridor-brand')).toHaveAttribute('inert');
@@ -212,6 +217,7 @@ describe('HomePage corridor overlays and accessibility', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(container.querySelector('.corridor-a11y-nav')).not.toHaveAttribute('inert');
+    expect(localeToggle).not.toHaveAttribute('inert');
     expect(indexButton).toHaveFocus();
 
     // Selecting an entry from #corridor-index suppresses restoring focus to Index and opens .corridor-detail.

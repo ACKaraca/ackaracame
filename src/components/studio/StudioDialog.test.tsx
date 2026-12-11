@@ -142,4 +142,28 @@ describe('StudioDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('captures the opener before native showModal() shifts focus inside the dialog', () => {
+    const originalShowModal = HTMLDialogElement.prototype.showModal;
+    const showModalSpy = vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
+      originalShowModal.call(this);
+      this.querySelector<HTMLElement>('button')?.focus();
+    });
+
+    try {
+      render(<DialogHarness />);
+      const opener = screen.getByRole('button', { name: 'Diyaloğu aç' });
+      opener.focus();
+      expect(opener).toHaveFocus();
+
+      fireEvent.click(opener);
+      expect(screen.getByRole('button', { name: 'Kapat' })).toHaveFocus();
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(opener).toHaveFocus();
+    } finally {
+      showModalSpy.mockRestore();
+    }
+  });
 });

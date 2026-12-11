@@ -38,6 +38,19 @@ export const StudioDialog = ({
     onCloseRef.current = onClose;
   }, [onClose]);
 
+  useOverlayFocus({
+    open,
+    containerRef: dialogRef,
+    onDismiss: () => {
+      escapeHandledRef.current = true;
+      onCloseRef.current();
+      queueMicrotask(() => {
+        escapeHandledRef.current = false;
+      });
+    },
+    isolateSiblings: true,
+  });
+
   useEffect(() => {
     if (!open) return undefined;
     const dialog = dialogRef.current;
@@ -60,19 +73,6 @@ export const StudioDialog = ({
       document.body.style.overflow = previousOverflow;
     };
   }, [open]);
-
-  useOverlayFocus({
-    open,
-    containerRef: dialogRef,
-    onDismiss: () => {
-      escapeHandledRef.current = true;
-      onCloseRef.current();
-      queueMicrotask(() => {
-        escapeHandledRef.current = false;
-      });
-    },
-    isolateSiblings: true,
-  });
 
   if (!open) return null;
 
