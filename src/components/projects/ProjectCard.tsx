@@ -4,29 +4,13 @@ import { Link } from 'wouter';
 import { useAppPreferences, localize } from '../../context/AppPreferences';
 import type { PortfolioProject } from '../../domain/content';
 import { ProjectArtwork } from '../experience/ProjectArtwork';
+import { disciplineLabels, gameLabel } from '../../lib/projectLabels';
 
 interface ProjectCardProps {
   project: PortfolioProject;
   index?: number;
   compact?: boolean;
 }
-
-export const disciplineLabels = {
-  tr: {
-    architecture: 'Mimarlık',
-    software: 'Yazılım',
-    hybrid: 'Hibrit pratik',
-    research: 'Araştırma',
-  },
-  en: {
-    architecture: 'Architecture',
-    software: 'Software',
-    hybrid: 'Hybrid practice',
-    research: 'Research',
-  },
-} as const;
-
-export const gameLabel = { tr: 'Oyun', en: 'Game' } as const;
 
 const MAX_TILT = 5;
 
