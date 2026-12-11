@@ -4,6 +4,7 @@ import { Link, useLocation } from 'wouter';
 import { useAppPreferences, localize } from '../../context/AppPreferences';
 import type { JournalEntry, PortfolioProject, SiteSettings } from '../../domain/content';
 import { useLocaleHref } from '../../hooks/useLocaleHref';
+import { useOverlayFocus } from '../../hooks/useOverlayFocus';
 import { availabilityLabel } from '../../lib/availability';
 import { LocaleToggleButton } from './LocaleToggleButton';
 
@@ -56,60 +57,27 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
 
   useEffect(() => {
     document.body.classList.toggle('nav-open', menuOpen);
-    if (!menuOpen) return () => document.body.classList.remove('nav-open');
-
-    restoreFocusOnCloseRef.current = true;
-    const menuButton = menuButtonRef.current;
-    const headerSiblings = headerRef.current
-      ? Array.from(
-        headerRef.current.querySelectorAll<HTMLElement>(
-          '.site-header__inner > :not(.site-header__actions), .site-header__actions > *',
-        ),
-      ).filter((element) => element !== menuButton)
-      : [];
-    const background = [
-      document.querySelector<HTMLElement>('.skip-link'),
-      document.querySelector<HTMLElement>('#main-content'),
-      document.querySelector<HTMLElement>('.site-footer'),
-      ...headerSiblings,
-    ].filter((element): element is HTMLElement => Boolean(element));
-    background.forEach((element) => element.setAttribute('inert', ''));
-    const focusable = () => [
-      menuButton,
-      ...Array.from(mobileMenuRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? []),
-    ].filter(Boolean) as HTMLElement[];
-    const frame = window.requestAnimationFrame(() => focusable()[1]?.focus());
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setMenuOpen(false);
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const elements = focusable();
-      const first = elements[0];
-      const last = elements[elements.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      document.body.classList.remove('nav-open');
-      background.forEach((element) => element.removeAttribute('inert'));
-      document.removeEventListener('keydown', handleKeyDown);
-      if (restoreFocusOnCloseRef.current) {
-        menuButton?.focus();
-      }
-    };
+    if (menuOpen) {
+      restoreFocusOnCloseRef.current = true;
+    }
+    return () => document.body.classList.remove('nav-open');
   }, [menuOpen]);
+
+  useOverlayFocus({
+    open: menuOpen,
+    containerRef: mobileMenuRef,
+    extraFocusRefs: [menuButtonRef],
+    inertTargets: [
+      '.skip-link',
+      '#main-content',
+      '.site-footer',
+      '.site-header__inner > :not(.site-header__actions)',
+      '.site-header__actions > *',
+    ],
+    onDismiss: () => setMenuOpen(false),
+    fallbackFocusRef: menuButtonRef,
+    restoreFocus: () => restoreFocusOnCloseRef.current,
+  });
 
   return (
     <header ref={headerRef} className={`site-header${scrolled ? ' site-header--scrolled' : ''}`}>
