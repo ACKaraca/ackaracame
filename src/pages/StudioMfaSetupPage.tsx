@@ -49,9 +49,10 @@ export default function StudioMfaSetupPage() {
 
   useDocumentMeta({
     title: 'Studio TOTP kurulumu — ACKaraca',
-    description: 'Private one-time administrator MFA enrolment.',
+    description: 'Yönetici hesabı için tek seferlik TOTP ikinci faktör kurulumu.',
     path: '/studio/setup',
     locale,
+    contentLocale: 'tr',
     noIndex: true,
   });
 

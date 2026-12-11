@@ -5,6 +5,7 @@ import { useAppPreferences, localize } from '../../context/AppPreferences';
 import type { JournalEntry, PortfolioProject, SiteSettings } from '../../domain/content';
 import { useLocaleHref } from '../../hooks/useLocaleHref';
 import { availabilityLabel } from '../../lib/availability';
+import { LocaleToggleButton } from './LocaleToggleButton';
 
 interface SiteHeaderProps {
   settings: SiteSettings;
@@ -24,7 +25,7 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { locale, setLocale, resolvedTheme, setTheme } = useAppPreferences();
+  const { locale, resolvedTheme, setTheme } = useAppPreferences();
   const localeHref = useLocaleHref();
   const headerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -119,14 +120,7 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
           >
             {resolvedTheme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
           </button>
-          <button
-            type="button"
-            className="locale-button"
-            onClick={() => setLocale(locale === 'tr' ? 'en' : 'tr')}
-            aria-label={locale === 'tr' ? 'Switch to English' : 'Türkçeye geç'}
-          >
-            {locale === 'tr' ? 'EN' : 'TR'}
-          </button>
+          <LocaleToggleButton className="locale-button" />
           <button
             ref={menuButtonRef}
             type="button"
