@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { activeIndexFor, corridorLayout, easeInOutCubic, flightSeconds, titleScale } from './corridorLayout';
+import {
+  CAMERA_START, FOG_FAR, HYDRATE_RANGE, activeIndexFor, corridorLayout, easeInOutCubic, flightSeconds,
+  isWithinHydrationRange, titleScale,
+} from './corridorLayout';
 
 describe('corridorLayout', () => {
   it('spreads stops monotonically across the scroll and ends on the facing panel', () => {
@@ -39,5 +42,16 @@ describe('corridorLayout', () => {
     expect(easeInOutCubic(1)).toBe(1);
     expect(flightSeconds(0, 0.05)).toBeLessThan(flightSeconds(0, 0.6));
     expect(flightSeconds(0, 1)).toBeLessThanOrEqual(2.6);
+  });
+
+  it('gates panel hydration by fog-based distance from the camera', () => {
+    expect(FOG_FAR).toBe(78);
+    expect(HYDRATE_RANGE).toBe(FOG_FAR + 6);
+    expect(isWithinHydrationRange(CAMERA_START + HYDRATE_RANGE, CAMERA_START)).toBe(true);
+    expect(isWithinHydrationRange(CAMERA_START + HYDRATE_RANGE + 0.1, CAMERA_START)).toBe(false);
+    expect(isWithinHydrationRange(20, 104)).toBe(true);
+    expect(isWithinHydrationRange(20, 105)).toBe(false);
+    expect(isWithinHydrationRange(50, 30, 20)).toBe(true);
+    expect(isWithinHydrationRange(51, 30, 20)).toBe(false);
   });
 });

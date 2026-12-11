@@ -38,9 +38,10 @@ export const createMenuStrip = (items: MenuItem[], corner: MenuCorner, dark: boo
   let ranges: Array<[number, number]> = [];
   let hover = -1;
   let isDark = dark;
+  let disposed = false;
 
   const draw = () => {
-    if (!context) return;
+    if (!context || disposed) return;
     // Keep the white type under the bloom threshold, or the strip near the camera flares.
     material.color.setScalar(isDark ? 0.78 : 1);
     const ink = isDark ? '#f6f5f2' : '#0b0b0b';
@@ -79,7 +80,9 @@ export const createMenuStrip = (items: MenuItem[], corner: MenuCorner, dark: boo
     texture.needsUpdate = true;
   };
   draw();
-  void document.fonts?.ready.then(draw);
+  if (document.fonts && document.fonts.status !== 'loaded') {
+    void document.fonts.ready.then(draw);
+  }
 
   const signX = corner === 'top-left' ? -1 : 1;
   const signY = corner === 'top-left' ? 1 : -1;
@@ -145,6 +148,7 @@ export const createMenuStrip = (items: MenuItem[], corner: MenuCorner, dark: boo
       draw();
     },
     dispose: () => {
+      disposed = true;
       geometry.dispose();
       material.dispose();
       texture.dispose();
