@@ -63,7 +63,6 @@
 
 
   /* ---------- boşluksuz yerleşim (guillotine paketleme) ---------- */
-  function permutations(a) { if (a.length <= 1) return [a]; const o = []; a.forEach((x, i) => permutations(a.slice(0, i).concat(a.slice(i + 1))).forEach((r) => o.push([x].concat(r)))); return o; }
   function genTrees(items) {
     if (items.length === 1) return [{ leaf: items[0], A: items[0].ar }];
     const out = [];
@@ -76,6 +75,38 @@
     }
     return out;
   }
+  function buildCanonicalSubtrees(items) {
+    const n = items.length;
+    const full = (1 << n) - 1;
+    const byMask = new Array(full);
+    for (let mask = 1; mask < full; mask++) {
+      if ((mask & (mask - 1)) === 0) {
+        const idx = 31 - Math.clz32(mask);
+        byMask[mask] = [{ leaf: items[idx], A: items[idx].ar }];
+        continue;
+      }
+      const out = [];
+      const lowBit = mask & -mask;
+      const rest = mask ^ lowBit;
+      for (let sub = (rest - 1) & rest; ; sub = (sub - 1) & rest) {
+        const lm = lowBit | sub;
+        const rm = mask ^ lm;
+        const L = byMask[lm], Rr = byMask[rm];
+        for (let li = 0; li < L.length; li++) {
+          const l = L[li];
+          const il = 1 / l.A;
+          for (let ri = 0; ri < Rr.length; ri++) {
+            const r = Rr[ri];
+            out.push({ dir: 'v', a: l, b: r, A: l.A + r.A });
+            out.push({ dir: 'h', a: l, b: r, A: 1 / (il + 1 / r.A) });
+          }
+        }
+        if (sub === 0) break;
+      }
+      byMask[mask] = out;
+    }
+    return byMask;
+  }
   let AT = 1;
   // Maliyetler yalnızca toplanır; bilinen en iyi toplama (max) ulaşan dal erken bırakılır. Seçilen yerleşim değişmez.
   function evalTree(t, W, H, gap, cap, max) {
@@ -85,6 +116,112 @@
     const c = evalTree(t.a, W, h1, gap, cap, max);
     return c >= max ? c : c + evalTree(t.b, W, H - gap - h1, gap, cap, max - c);
   }
+  function leafCount(t) {
+    return t.leaf ? 1 : leafCount(t.a) + leafCount(t.b);
+  }
+  function collectLeaves(t, out) {
+    if (t.leaf) { out.push(t.leaf.i); return; }
+    collectLeaves(t.a, out);
+    collectLeaves(t.b, out);
+  }
+  function compareShape(t1, t2) {
+    if (t1.leaf) return 0;
+    const s1 = leafCount(t1.a), s2 = leafCount(t2.a);
+    if (s1 !== s2) return s1 - s2;
+    const cl = compareShape(t1.a, t2.a);
+    if (cl !== 0) return cl;
+    const cr = compareShape(t1.b, t2.b);
+    if (cr !== 0) return cr;
+    return t1.dir === t2.dir ? 0 : (t1.dir === 'v' ? -1 : 1);
+  }
+  function compareMasterOrder(t1, t2) {
+    const l1 = [], l2 = [];
+    collectLeaves(t1, l1);
+    collectLeaves(t2, l2);
+    for (let k = 0; k < l1.length; k++) {
+      if (l1[k] !== l2[k]) return l1[k] - l2[k];
+    }
+    return compareShape(t1, t2);
+  }
+  function allMirrors(t) {
+    if (t.leaf) return [t];
+    const L = allMirrors(t.a), Rr = allMirrors(t.b);
+    const out = [];
+    for (let i = 0; i < L.length; i++) {
+      for (let j = 0; j < Rr.length; j++) {
+        out.push({ dir: t.dir, a: L[i], b: Rr[j], A: t.A });
+        out.push({ dir: t.dir, a: Rr[j], b: L[i], A: t.A });
+      }
+    }
+    return out;
+  }
+  function findBestTree(items, W, H, gap, cap) {
+    const n = items.length;
+    if (n === 0) return { tree: null, cost: 0 };
+    AT = W * H / n;
+    if (n === 1) {
+      const leaf = { leaf: items[0], A: items[0].ar };
+      return { tree: leaf, cost: evalTree(leaf, W, H, gap, cap, 1e18) };
+    }
+    let best = null, bc = 1e18;
+    if (n <= 6) {
+      const byMask = buildCanonicalSubtrees(items);
+      const full = (1 << n) - 1;
+      const rest = full ^ 1;
+      const wg = W - gap, hg = H - gap;
+      let limit = 1e18;
+      const candidates = [];
+      for (let sub = (rest - 1) & rest; ; sub = (sub - 1) & rest) {
+        const lm = 1 | sub;
+        const rm = full ^ lm;
+        const L = byMask[lm], Rr = byMask[rm];
+        for (let li = 0; li < L.length; li++) {
+          const l = L[li];
+          const il = 1 / l.A;
+          for (let ri = 0; ri < Rr.length; ri++) {
+            const r = Rr[ri];
+            const w1 = wg * l.A / (l.A + r.A);
+            const cv1 = evalTree(l, w1, H, gap, cap, limit);
+            if (cv1 < limit) {
+              const cv = cv1 + evalTree(r, wg - w1, H, gap, cap, limit - cv1);
+              if (cv < limit) {
+                if (cv < bc) { bc = cv; limit = bc * (1 + 1e-6) + 1e-9; }
+                candidates.push({ c: cv, tree: { dir: 'v', a: l, b: r, A: l.A + r.A } });
+              }
+            }
+            const ir = 1 / r.A;
+            const h1 = hg * il / (il + ir);
+            const ch1 = evalTree(l, W, h1, gap, cap, limit);
+            if (ch1 < limit) {
+              const ch = ch1 + evalTree(r, W, hg - h1, gap, cap, limit - ch1);
+              if (ch < limit) {
+                if (ch < bc) { bc = ch; limit = bc * (1 + 1e-6) + 1e-9; }
+                candidates.push({ c: ch, tree: { dir: 'h', a: l, b: r, A: 1 / (il + ir) } });
+              }
+            }
+          }
+        }
+        if (sub === 0) break;
+      }
+      // Kanonik eşiğe giren adayların ayna ağaçlarını gerçek maliyet ve permütasyon×genTrees sırasıyla karşılaştır.
+      let bestCost = 1e18;
+      for (let i = 0; i < candidates.length; i++) {
+        if (candidates[i].c >= limit) continue;
+        const mirrors = allMirrors(candidates[i].tree);
+        for (let j = 0; j < mirrors.length; j++) {
+          const m = mirrors[j];
+          const c = evalTree(m, W, H, gap, cap, 1e18);
+          if (c < bestCost || (c === bestCost && best && compareMasterOrder(m, best) < 0)) {
+            bestCost = c;
+            best = m;
+          }
+        }
+      }
+      return { tree: best, cost: bestCost };
+    }
+    genTrees(items).forEach((tr) => { const c = evalTree(tr, W, H, gap, cap, bc); if (c < bc) { bc = c; best = tr; } });
+    return { tree: best, cost: bc };
+  }
   function renderTree(t, W, H, gap, cap, mk) {
     if (t.leaf) { const fh = Math.max(20, H - cap); const dev = Math.abs(Math.log((W / fh) / t.leaf.ar)); return '<div class="gl" style="width:' + W.toFixed(1) + 'px;height:' + H.toFixed(1) + 'px">' + mk(t.leaf, dev) + '</div>'; }
     if (t.dir === 'v') { const w1 = (W - gap) * t.a.A / (t.a.A + t.b.A); return '<div class="gn" style="flex-direction:row;gap:' + gap + 'px;width:' + W.toFixed(1) + 'px;height:' + H.toFixed(1) + 'px">' + renderTree(t.a, w1, H, gap, cap, mk) + renderTree(t.b, W - gap - w1, H, gap, cap, mk) + '</div>'; }
@@ -92,13 +229,11 @@
     return '<div class="gn" style="flex-direction:column;gap:' + gap + 'px;width:' + W.toFixed(1) + 'px;height:' + H.toFixed(1) + 'px">' + renderTree(t.a, W, h1, gap, cap, mk) + renderTree(t.b, W, H - gap - h1, gap, cap, mk) + '</div>';
   }
   function pack(p, list, W, H, opt) {
+    if (!list || !list.length) return '';
     opt = opt || {};
     const gap = opt.gap || 12, cap = opt.cap || 38;
     const items = list.map((it, i) => ({ p: it.p || p, it: it.it || it, ar: ((it.it || it).w && (it.it || it).h) ? (it.it || it).w / (it.it || it).h : 1.3, i }));
-    AT = W * H / items.length;
-    let best = null, bc = 1e18;
-    const orders = items.length <= 6 ? permutations(items) : [items];
-    orders.forEach((ord) => { genTrees(ord).forEach((tr) => { const c = evalTree(tr, W, H, gap, cap, bc); if (c < bc) { bc = c; best = tr; } }); });
+    const best = findBestTree(items, W, H, gap, cap).tree;
     return renderTree(best, W, H, gap, cap, (leaf, dev) => {
       const photo = !/^(plan|detay|kesit|kampus|axo|gorunus|vaziyet|konsept|balon|aks|pafta|arsiv|yerlesim|genel|oda|struktur)/.test(leaf.it.file) || opt.cover;
       const fit = dev < (photo ? 0.5 : 0.1);
@@ -904,5 +1039,5 @@
     go(cur, true);
     wake();
   }
-  window.__portfolio = { go, setMode, pages, TOTAL };
+  window.__portfolio = { go, setMode, pages, TOTAL, pack, findBestTree, buildCanonicalSubtrees };
 })();
