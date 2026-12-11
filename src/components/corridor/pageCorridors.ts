@@ -1,11 +1,11 @@
 import { localize, type Locale } from '../../context/AppPreferences';
-import { journalEntryPath, type JournalEntry, type PortfolioProject, type SiteSettings } from '../../domain/content';
+import { contactCopy } from '../../data/contactCopy';
+import { journalEntryPath, type JournalEntry, type PortfolioProject, type SiteSettings } from '../../domain/contentTypes';
 import { architecturePortfolio, architecturePortfolioCopy } from '../../lib/architecturePortfolio';
 import { isAcceptingInquiries } from '../../lib/availability';
 import { COMPANY_REGISTER_URL, company } from '../../lib/company';
 import type { CorridorPage } from '../../lib/viewMode';
 import { aboutCopy, aboutPractice, aboutPrinciples } from '../../data/aboutCopy';
-import { contactCopy } from '../../data/contactCopy';
 import { siteLegalPolicies } from '../../data/siteLegalPolicies';
 import { coverImage, galleryImage, projectCategory, type CorridorEntry } from './projectCorridor';
 

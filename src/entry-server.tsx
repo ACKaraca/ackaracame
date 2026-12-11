@@ -6,7 +6,7 @@ import { SiteHeader } from './components/layout/SiteHeader';
 import { AppPreferencesProvider, localize, type Locale } from './context/AppPreferences';
 import { ContentProvider, useContent } from './context/Content';
 import { allEntries, portfolioProjects, siteSettings } from './data/portfolio';
-import { journalEntryPath, type JournalEntry } from './domain/content';
+import { journalEntryPath, type JournalEntry } from './domain/contentTypes';
 import {
   ENGLISH_PREFIX,
   absoluteLocaleUrl,

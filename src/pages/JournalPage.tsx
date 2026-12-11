@@ -2,7 +2,7 @@ import { ArrowUpRight, BookOpen, FlaskConical } from 'lucide-react';
 import { Link } from 'wouter';
 import { localize, useAppPreferences } from '../context/AppPreferences';
 import { useContent } from '../context/Content';
-import { journalEntryPath } from '../domain/content';
+import { journalEntryPath } from '../domain/contentTypes';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 const copy = {

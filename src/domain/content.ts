@@ -1,11 +1,19 @@
 import { z } from 'zod';
+import {
+  CONTENT_STATUSES,
+  MAX_CONTENT_DOCUMENT_BYTES,
+  MAX_PUBLIC_CONTENT_BUNDLE_BYTES,
+  PROJECT_DISCIPLINES,
+  PROJECT_FORMATS,
+  SUPPORTED_LOCALES,
+  type ContentBundle,
+  type Inquiry,
+  type JournalEntry,
+  type PortfolioProject,
+  type SiteSettings,
+} from './contentTypes';
 
-export const SUPPORTED_LOCALES = ['tr', 'en'] as const;
-export const CONTENT_STATUSES = ['draft', 'published', 'archived'] as const;
-export const PROJECT_DISCIPLINES = ['architecture', 'software', 'hybrid', 'research'] as const;
-export const PROJECT_FORMATS = ['case-study', 'product', 'experiment', 'academic', 'game'] as const;
-export const MAX_CONTENT_DOCUMENT_BYTES = 750 * 1024;
-export const MAX_PUBLIC_CONTENT_BUNDLE_BYTES = 2 * 1024 * 1024;
+export * from './contentTypes';
 
 const BIDI_CONTROL_CHARACTERS = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -678,29 +686,6 @@ export const ContentBundleSchema = z
       });
     }
   });
-
-export type LocalizedText = z.infer<typeof LocalizedBodySchema>;
-export type ContentStatus = z.infer<typeof ContentStatusSchema>;
-export type CoverVisual = z.infer<typeof CoverVisualSchema>;
-export type Media = z.infer<typeof MediaSchema>;
-export type ContentLink = z.infer<typeof LinkSchema>;
-export type ContentMetric = z.infer<typeof MetricSchema>;
-export type ContentBlock = z.infer<typeof ContentBlockSchema>;
-export type PortfolioProject = z.infer<typeof PortfolioProjectSchema>;
-export type JournalEntry = z.infer<typeof JournalEntrySchema>;
-export type SiteSettings = z.infer<typeof SiteSettingsSchema>;
-export type Inquiry = z.infer<typeof InquirySchema>;
-export type ContentBundle = z.infer<typeof ContentBundleSchema>;
-
-export type JournalRouteBase = 'lab' | 'journal';
-
-export const journalRouteBase = (
-  entry: Pick<JournalEntry, 'entryType'>,
-): JournalRouteBase => entry.entryType === 'lab-note' ? 'lab' : 'journal';
-
-export const journalEntryPath = (
-  entry: Pick<JournalEntry, 'entryType' | 'slug'>,
-): `/${JournalRouteBase}/${string}` => `/${journalRouteBase(entry)}/${entry.slug}`;
 
 /**
  * Firestore adapters may add timestamps beside an otherwise strict content

@@ -100,6 +100,10 @@ describe('bundled revision-0 bootstrap', () => {
       path.join(isolatedRoot, 'src', 'domain', 'content.ts')
     );
     fs.copyFileSync(
+      path.join(DEFAULT_REPOSITORY_ROOT, 'src', 'domain', 'contentTypes.ts'),
+      path.join(isolatedRoot, 'src', 'domain', 'contentTypes.ts')
+    );
+    fs.copyFileSync(
       path.join(DEFAULT_REPOSITORY_ROOT, 'src', 'data', 'portfolio.ts'),
       path.join(isolatedRoot, 'src', 'data', 'portfolio.ts')
     );
