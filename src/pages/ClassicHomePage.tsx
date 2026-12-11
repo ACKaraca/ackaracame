@@ -148,6 +148,17 @@ export default function ClassicHomePage() {
     { title: t.focus4, body: t.focus4Body },
   ];
 
+  const structuredData = useMemo(() => ({
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: 'Ahmet Cem Karaca',
+    url: locale === 'en' ? `${settings.canonicalUrl.replace(/\/$/, '')}/en` : settings.canonicalUrl,
+    email: `mailto:${settings.contactEmail}`,
+    jobTitle: locale === 'tr' ? 'Mimarlık öğrencisi ve ürün geliştirici' : 'Architecture student and product developer',
+    sameAs: settings.socialLinks.map((link) => link.href),
+    knowsAbout: ['Architecture', 'Product design', 'TypeScript', 'Firebase', 'Artificial intelligence'],
+  }), [locale, settings.canonicalUrl, settings.contactEmail, settings.socialLinks]);
+
   useDocumentMeta({
     title: localize(settings.defaultSeo.title, locale),
     description: localize(settings.defaultSeo.description, locale),
@@ -155,16 +166,7 @@ export default function ClassicHomePage() {
     locale,
     noIndex: true,
     type: 'profile',
-    structuredData: {
-      '@context': 'https://schema.org',
-      '@type': 'Person',
-      name: 'Ahmet Cem Karaca',
-      url: locale === 'en' ? `${settings.canonicalUrl.replace(/\/$/, '')}/en` : settings.canonicalUrl,
-      email: `mailto:${settings.contactEmail}`,
-      jobTitle: locale === 'tr' ? 'Mimarlık öğrencisi ve ürün geliştirici' : 'Architecture student and product developer',
-      sameAs: settings.socialLinks.map((link) => link.href),
-      knowsAbout: ['Architecture', 'Product design', 'TypeScript', 'Firebase', 'Artificial intelligence'],
-    },
+    structuredData,
   });
 
   const openSearch = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));

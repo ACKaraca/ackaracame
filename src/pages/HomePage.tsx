@@ -273,22 +273,24 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   const showIntro = !branch && !page && atStart;
   const branchProject = branch ? mainEntries[branch.parent] : null;
 
+  const structuredData = useMemo(() => ({
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: 'Ahmet Cem Karaca',
+    url: locale === 'en' ? `${settings.canonicalUrl.replace(/\/$/, '')}/en` : settings.canonicalUrl,
+    email: `mailto:${settings.contactEmail}`,
+    jobTitle: locale === 'tr' ? 'Mimarlık öğrencisi ve ürün geliştirici' : 'Architecture student and product developer',
+    sameAs: settings.socialLinks.map((link) => link.href),
+    knowsAbout: ['Architecture', 'Product design', 'TypeScript', 'Firebase', 'Artificial intelligence'],
+  }), [locale, settings.canonicalUrl, settings.contactEmail, settings.socialLinks]);
+
   useDocumentMeta({
     title: page ? `${corridorPageTitle(page, locale)} — Ahmet Cem Karaca` : localize(settings.defaultSeo.title, locale),
     description: localize(settings.defaultSeo.description, locale),
     ...(page ? { path: `/${page}` } : {}),
     locale,
     type: 'profile',
-    structuredData: {
-      '@context': 'https://schema.org',
-      '@type': 'Person',
-      name: 'Ahmet Cem Karaca',
-      url: locale === 'en' ? `${settings.canonicalUrl.replace(/\/$/, '')}/en` : settings.canonicalUrl,
-      email: `mailto:${settings.contactEmail}`,
-      jobTitle: locale === 'tr' ? 'Mimarlık öğrencisi ve ürün geliştirici' : 'Architecture student and product developer',
-      sameAs: settings.socialLinks.map((link) => link.href),
-      knowsAbout: ['Architecture', 'Product design', 'TypeScript', 'Firebase', 'Artificial intelligence'],
-    },
+    structuredData,
   });
 
   /** Fly along the current corridor to an entry; returns the flight length in ms. */

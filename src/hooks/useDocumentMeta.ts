@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { Locale } from '../context/AppPreferences';
 import { siteSettings } from '../data/portfolio';
 import { SITE_ORIGIN, absoluteLocaleUrl, localeAlternates } from '../lib/localeRouting';
@@ -64,6 +64,11 @@ export const useDocumentMeta = ({
   type = 'website',
   structuredData,
 }: DocumentMetaOptions) => {
+  const serializedStructuredData = useMemo(
+    () => (structuredData ? JSON.stringify(structuredData).replace(/</g, '\\u003c') : null),
+    [structuredData],
+  );
+
   useEffect(() => {
     const effectiveNoIndex = noIndex || siteSettings.defaultSeo.noIndex;
     const canonical = absoluteLocaleUrl(path, locale);
@@ -92,19 +97,21 @@ export const useDocumentMeta = ({
     upsertMeta('meta[name="twitter:title"]', { name: 'twitter:title', content: title });
     upsertMeta('meta[name="twitter:description"]', { name: 'twitter:description', content: description });
     upsertMeta('meta[name="twitter:image"]', { name: 'twitter:image', content: imageUrl });
+  }, [title, description, path, locale, image, noIndex, type]);
 
+  useEffect(() => {
     const existing = document.head.querySelector<HTMLScriptElement>('script[data-ack-structured-data]');
     existing?.remove();
-    if (structuredData) {
+    if (serializedStructuredData) {
       const script = document.createElement('script');
       script.type = 'application/ld+json';
       script.dataset.ackStructuredData = 'true';
-      script.text = JSON.stringify(structuredData).replace(/</g, '\\u003c');
+      script.text = serializedStructuredData;
       document.head.appendChild(script);
     }
 
     return () => {
       document.head.querySelector<HTMLScriptElement>('script[data-ack-structured-data]')?.remove();
     };
-  }, [title, description, path, locale, image, noIndex, type, structuredData]);
+  }, [serializedStructuredData]);
 };
