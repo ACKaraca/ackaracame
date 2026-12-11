@@ -97,6 +97,7 @@ html[data-theme='dark'] {
 html {
   min-width: 20rem;
   scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-height) + 1rem);
   background: var(--bg);
 }
 
@@ -699,6 +700,10 @@ html[data-theme='dark'] .button--primary {
   opacity: 0;
   visibility: hidden;
   transition: opacity 380ms var(--ease-out), visibility 0s linear 380ms;
+}
+
+.mobile-nav[hidden] {
+  display: none;
 }
 
 .mobile-nav--open {
