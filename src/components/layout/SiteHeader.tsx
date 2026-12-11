@@ -150,6 +150,16 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
               <span>0{index + 1}</span>{item[locale]}
             </Link>
           ))}
+          <Link
+            href={localeHref('/')}
+            className="mobile-nav__corridor"
+            onClick={() => setMenuOpen(false)}
+            style={{ '--nav-i': navigation.length } as React.CSSProperties}
+          >
+            <span>0{navigation.length + 1}</span>
+            <Box aria-hidden="true" />
+            {locale === 'tr' ? '3D görünüm' : '3D view'}
+          </Link>
           <div className="mobile-nav__status">
             <i aria-hidden="true" />
             {availabilityLabel(settings.availability, locale)}
