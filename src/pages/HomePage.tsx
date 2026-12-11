@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, ExternalLink, Moon, Sun, X } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import { localize, useAppPreferences } from '../context/AppPreferences';
@@ -196,7 +196,8 @@ const KineticTitle = ({ id, title }: { id: string; title: string }) => {
 /** The corridor home, or (with `page`) the corridor presentation of a sub-page. */
 export default function HomePage({ page }: { page?: CorridorPage }) {
   const { settings, projects, journal, lab } = useContent();
-  const { locale, setLocale, resolvedTheme, setTheme } = useAppPreferences();
+  const { locale, setLocale, resolvedTheme, setTheme, motionEnabled } = useAppPreferences();
+  const motionEnabledRef = useRef(motionEnabled);
   const [, navigate] = useLocation();
   const t = copy[locale];
   const acceptingInquiries = isAcceptingInquiries(settings.availability);
@@ -409,7 +410,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
           pill,
           items: mainEntries.map((entry) => sceneItem(entry, true)),
           dark: document.documentElement.dataset.theme !== 'light',
-          reducedMotion: document.documentElement.dataset.motion === 'off',
+          reducedMotion: !motionEnabledRef.current,
           onHover: setHovered,
           onSelect: (index) => handlersRef.current.select(index),
           onActivate: (index) => handlersRef.current.activate(index),
@@ -436,6 +437,10 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   }, [mainEntries, menus, navigate]);
 
   useEffect(() => { sceneRef.current?.setTheme(resolvedTheme === 'dark'); }, [resolvedTheme]);
+  useEffect(() => {
+    motionEnabledRef.current = motionEnabled;
+    sceneRef.current?.setReducedMotion(!motionEnabled);
+  }, [motionEnabled]);
   useEffect(() => {
     lookRef.current = look;
     sceneRef.current?.look(look);
@@ -502,7 +507,6 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   const pillEntry = hovered === null ? null : entries[hovered];
 
   return (
-    <MotionConfig reducedMotion="never">
       <main
         id="main-content"
         tabIndex={-1}
@@ -712,6 +716,5 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
           ) : null}
         </AnimatePresence>
       </main>
-    </MotionConfig>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { animate, motion, useInView, useMotionValue, useTransform } from 'framer-motion';
+import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { ArrowDown, ArrowRight, ArrowUpRight, Command } from 'lucide-react';
 import { Link } from 'wouter';
 import { useAppPreferences, localize } from '../context/AppPreferences';
@@ -88,7 +88,7 @@ const copy = {
   },
 } as const;
 
-const CountUp = ({ value }: { value: number }) => {
+const AnimatedCountUp = ({ value }: { value: number }) => {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: '0px 0px -10% 0px' });
   const raw = useMotionValue(0);
@@ -105,6 +105,22 @@ const CountUp = ({ value }: { value: number }) => {
       <motion.span ref={ref}>{rounded}</motion.span>
     </strong>
   );
+};
+
+export const CountUp = ({ value }: { value: number }) => {
+  const prefersReducedMotion = useReducedMotion();
+  const { motionEnabled } = useAppPreferences();
+  const reducedMotion = Boolean(prefersReducedMotion) || !motionEnabled;
+
+  if (reducedMotion) {
+    return (
+      <strong>
+        <span>{value}</span>
+      </strong>
+    );
+  }
+
+  return <AnimatedCountUp value={value} />;
 };
 
 const HOME_PROJECT_SLUGS = ['draw-or-die', 'archbuilder', 'peakactivity', 'attalus', 'duaapp', 'hypcas'];

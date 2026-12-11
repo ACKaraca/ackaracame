@@ -55,6 +55,7 @@ export interface CorridorScene {
   /** Turn the walking gaze toward a wall (-1 left, 1 right) or back down the corridor (0). */
   look: (side: -1 | 0 | 1) => void;
   setTheme: (dark: boolean) => void;
+  setReducedMotion: (reduced: boolean) => void;
   dispose: () => void;
 }
 
@@ -114,7 +115,8 @@ const REST_TONE = 0.8;
 const HOVER_TONE = 0.93;
 
 export const createCorridorScene = (options: CorridorSceneOptions): CorridorScene => {
-  const { container, pill, reducedMotion } = options;
+  const { container, pill } = options;
+  let reducedMotion = options.reducedMotion;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -602,6 +604,9 @@ export const createCorridorScene = (options: CorridorSceneOptions): CorridorScen
       lineMaterial.opacity = colors.lineOpacity;
       bloom.enabled = dark;
       strips.forEach((strip) => strip.setTheme(dark));
+    },
+    setReducedMotion: (reduced) => {
+      reducedMotion = reduced;
     },
     dispose: () => {
       strips.forEach((strip) => strip.dispose());

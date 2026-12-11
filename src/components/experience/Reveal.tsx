@@ -1,5 +1,6 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import type { PropsWithChildren } from 'react';
+import { useAppPreferences } from '../../context/AppPreferences';
 
 interface RevealProps {
   delay?: number;
@@ -16,7 +17,24 @@ const variants = {
 } as const;
 
 export const Reveal = ({ children, delay = 0, className, as = 'div' }: PropsWithChildren<RevealProps>) => {
+  const prefersReducedMotion = useReducedMotion();
+  const { motionEnabled } = useAppPreferences();
+  const reducedMotion = Boolean(prefersReducedMotion) || !motionEnabled;
   const Component = variants[as];
+
+  if (reducedMotion) {
+    return (
+      <Component
+        className={className}
+        initial={false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0 }}
+      >
+        {children}
+      </Component>
+    );
+  }
+
   return (
     <Component
       className={className}
