@@ -544,4 +544,35 @@ describe('ProjectEditor', () => {
       deletionCapability,
     ));
   });
+
+  it('associates inline validation errors with aria-invalid and focuses the first invalid control', () => {
+    render(
+      <ProjectEditor
+        initial={null}
+        onSaved={vi.fn()}
+        onDirtyChange={() => undefined}
+        onRequestClose={() => undefined}
+      />,
+    );
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+    const slugInput = screen.getByLabelText(/^Slug/);
+    fireEvent.change(slugInput, { target: { value: 'custom-project' } });
+    const titleInput = screen.getAllByLabelText('Başlık · TR')[0]!;
+    fireEvent.change(titleInput, { target: { value: '' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Projeyi kaydet' })[0]!);
+
+    expect(titleInput).toHaveAttribute('aria-invalid', 'true');
+    const describedBy = titleInput.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    const errorId = describedBy!.split(' ').find((id) => id.endsWith('-error'));
+    expect(errorId).toBeTruthy();
+    expect(document.getElementById(errorId!)?.textContent).toBeTruthy();
+    expect(document.activeElement).toBe(titleInput);
+    expect(saveProject).not.toHaveBeenCalled();
+
+    fireEvent.change(titleInput, { target: { value: 'Yeni vaka çalışması' } });
+    expect(titleInput).not.toHaveAttribute('aria-invalid', 'true');
+  });
 });
