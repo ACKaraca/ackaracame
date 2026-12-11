@@ -43,7 +43,7 @@ export const decodeHashTargetId = (hash: string): string | null => {
   }
 };
 
-class AppErrorBoundary extends Component<PropsWithChildren, { failed: boolean }> {
+export class AppErrorBoundary extends Component<PropsWithChildren, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -57,7 +57,7 @@ class AppErrorBoundary extends Component<PropsWithChildren, { failed: boolean }>
   render(): ReactNode {
     if (this.state.failed) {
       return (
-        <main className="fatal-error shell">
+        <main id="main-content" tabIndex={-1} className="fatal-error shell">
           <span className="eyebrow">Render recovery</span>
           <h1>Bu yüzey yüklenemedi.</h1>
           <p>Sayfayı güvenli biçimde yeniden yükleyerek devam edebilirsiniz.</p>
@@ -69,15 +69,14 @@ class AppErrorBoundary extends Component<PropsWithChildren, { failed: boolean }>
   }
 }
 
-const ScrollManager = () => {
+export const ScrollManager = () => {
   const [location] = useLocation();
-  const initialRender = useRef(true);
+  const previousLocationRef = useRef(location);
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (initialRender.current) {
-      initialRender.current = false;
-      return;
-    }
+    if (previousLocationRef.current === location) return;
+    previousLocationRef.current = location;
+
     const hash = window.location.hash;
     const hashTargetId = decodeHashTargetId(hash);
     if (!hashTargetId) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -89,8 +88,17 @@ const ScrollManager = () => {
         : document.querySelector<HTMLElement>('#main-content');
       if (!target || target === lastTarget) return;
       lastTarget = target;
-      if (hashTargetId) target.scrollIntoView();
-      else (target as HTMLElement).focus({ preventScroll: true });
+      if (hashTargetId) {
+        target.scrollIntoView();
+        if (target instanceof HTMLElement) {
+          if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) {
+            target.tabIndex = -1;
+          }
+          target.focus({ preventScroll: true });
+        }
+      } else {
+        (target as HTMLElement).focus({ preventScroll: true });
+      }
     };
     const frame = window.requestAnimationFrame(syncRouteTarget);
     // Lazy routes can replace the Suspense surface after the pathname effect

@@ -29,6 +29,12 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
   const headerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const restoreFocusOnCloseRef = useRef(true);
+  const isNavItemActive = (href: string) => location === href || location.startsWith(`${href}/`);
+  const closeForNavigation = () => {
+    restoreFocusOnCloseRef.current = false;
+    setMenuOpen(false);
+  };
 
   useEffect(() => {
     const update = () => {
@@ -50,14 +56,27 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
     document.body.classList.toggle('nav-open', menuOpen);
     if (!menuOpen) return () => document.body.classList.remove('nav-open');
 
-    const background = [document.querySelector<HTMLElement>('#main-content'), document.querySelector<HTMLElement>('.site-footer')].filter(Boolean) as HTMLElement[];
+    restoreFocusOnCloseRef.current = true;
     const menuButton = menuButtonRef.current;
+    const headerSiblings = headerRef.current
+      ? Array.from(
+        headerRef.current.querySelectorAll<HTMLElement>(
+          '.site-header__inner > :not(.site-header__actions), .site-header__actions > *',
+        ),
+      ).filter((element) => element !== menuButton)
+      : [];
+    const background = [
+      document.querySelector<HTMLElement>('.skip-link'),
+      document.querySelector<HTMLElement>('#main-content'),
+      document.querySelector<HTMLElement>('.site-footer'),
+      ...headerSiblings,
+    ].filter((element): element is HTMLElement => Boolean(element));
     background.forEach((element) => element.setAttribute('inert', ''));
     const focusable = () => [
       menuButton,
       ...Array.from(mobileMenuRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? []),
     ].filter(Boolean) as HTMLElement[];
-    window.requestAnimationFrame(() => focusable()[1]?.focus());
+    const frame = window.requestAnimationFrame(() => focusable()[1]?.focus());
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -80,10 +99,13 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      window.cancelAnimationFrame(frame);
       document.body.classList.remove('nav-open');
       background.forEach((element) => element.removeAttribute('inert'));
       document.removeEventListener('keydown', handleKeyDown);
-      menuButton?.focus();
+      if (restoreFocusOnCloseRef.current) {
+        menuButton?.focus();
+      }
     };
   }, [menuOpen]);
 
@@ -96,15 +118,19 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
         </Link>
 
         <nav className="site-header__nav" aria-label={locale === 'tr' ? 'Ana navigasyon' : 'Primary navigation'}>
-          {navigation.map((item) => (
-            <Link
-              key={item.href}
-              href={localeHref(item.href)}
-              className={location === item.href || location.startsWith(`${item.href}/`) ? 'is-active' : ''}
-            >
-              {item[locale]}
-            </Link>
-          ))}
+          {navigation.map((item) => {
+            const isActive = isNavItemActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={localeHref(item.href)}
+                className={isActive ? 'is-active' : ''}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                {item[locale]}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="site-header__actions">
@@ -145,15 +171,24 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
 
       <div ref={mobileMenuRef} id="mobile-navigation" className={`mobile-nav${menuOpen ? ' mobile-nav--open' : ''}`} hidden={!menuOpen} role="dialog" aria-modal="true" aria-label={locale === 'tr' ? 'Mobil navigasyon' : 'Mobile navigation'}>
         <nav className="shell" aria-label={locale === 'tr' ? 'Mobil navigasyon' : 'Mobile navigation'}>
-          {navigation.map((item, index) => (
-            <Link key={item.href} href={localeHref(item.href)} onClick={() => setMenuOpen(false)} style={{ '--nav-i': index } as React.CSSProperties}>
-              <span>0{index + 1}</span>{item[locale]}
-            </Link>
-          ))}
+          {navigation.map((item, index) => {
+            const isActive = isNavItemActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={localeHref(item.href)}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={closeForNavigation}
+                style={{ '--nav-i': index } as React.CSSProperties}
+              >
+                <span>0{index + 1}</span>{item[locale]}
+              </Link>
+            );
+          })}
           <Link
             href={localeHref('/')}
             className="mobile-nav__corridor"
-            onClick={() => setMenuOpen(false)}
+            onClick={closeForNavigation}
             style={{ '--nav-i': navigation.length } as React.CSSProperties}
           >
             <span>0{navigation.length + 1}</span>
