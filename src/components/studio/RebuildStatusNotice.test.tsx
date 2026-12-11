@@ -117,4 +117,34 @@ describe('RebuildStatusNotice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Durumu yenile' }));
     expect(refresh).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps interactive buttons outside live announcement regions', () => {
+    const request = {
+      reason: 'content-updated' as const,
+      paths: ['projects/atlas'],
+    };
+
+    const { unmount } = render(
+      <RebuildStatusNotice
+        status={{ state: 'failed', request, error: 'Deploy hook unavailable.' }}
+        onRetry={vi.fn()}
+      />,
+    );
+    const alertRegion = screen.getByRole('alert');
+    const retryButton = screen.getByRole('button', { name: 'Rebuild’i yeniden dene' });
+    expect(alertRegion.contains(retryButton)).toBe(false);
+    unmount();
+
+    render(
+      <LatestRebuildStatusNotice
+        result={latestStatus()}
+        loading={false}
+        error={null}
+        onRefresh={vi.fn()}
+      />,
+    );
+    const statusRegion = screen.getByRole('status');
+    const refreshButton = screen.getByRole('button', { name: 'Durumu yenile' });
+    expect(statusRegion.contains(refreshButton)).toBe(false);
+  });
 });

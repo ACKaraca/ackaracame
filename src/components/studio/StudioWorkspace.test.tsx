@@ -206,4 +206,54 @@ describe('StudioWorkspace rebuild ownership', () => {
     await waitFor(() => expect(getSiteRebuildStatus).toHaveBeenCalledWith(7), { timeout: 3000 });
     expect(await screen.findByText('Statik dağıtım canlı olarak doğrulandı.')).toBeInTheDocument();
   }, 15_000);
+
+  it('exposes #main-content landmark, matching skip link, and a single h1 across views', async () => {
+    const { container } = render(<StudioWorkspace userEmail="admin@example.com" onLogout={vi.fn()} />);
+    await waitFor(() => expect(getLatestSiteRebuildStatus).toHaveBeenCalledTimes(1));
+
+    const main = container.querySelector('main');
+    expect(main).toHaveAttribute('id', 'main-content');
+    expect(main).toHaveAttribute('tabindex', '-1');
+    const skipLink = screen.getByRole('link', { name: 'Ana içeriğe geç' });
+    expect(skipLink).toHaveAttribute('href', '#main-content');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Projects/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Journal/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Journal' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Inbox/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Inbox' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
+  it('does not mutate live-region text during routine 15s background polls when status is unchanged', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(<StudioWorkspace userEmail="admin@example.com" onLogout={vi.fn()} />);
+      await waitFor(() => expect(getLatestSiteRebuildStatus).toHaveBeenCalledTimes(1));
+      expect(screen.getByText('Bekleyen otomatik rebuild yok.')).toBeInTheDocument();
+
+      const liveRegion = screen.getByRole('status');
+      let mutations = 0;
+      const observer = new MutationObserver(() => {
+        mutations += 1;
+      });
+      observer.observe(liveRegion, { childList: true, characterData: true, subtree: true });
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      await waitFor(() => expect(getLatestSiteRebuildStatus).toHaveBeenCalledTimes(2));
+      await vi.advanceTimersByTimeAsync(15_000);
+      await waitFor(() => expect(getLatestSiteRebuildStatus).toHaveBeenCalledTimes(3));
+
+      observer.disconnect();
+      expect(mutations).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

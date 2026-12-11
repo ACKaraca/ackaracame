@@ -22,6 +22,8 @@ import {
   type AdminImageUpload,
   type UploadRole,
 } from './MediaUploader';
+import { StudioField } from './StudioField';
+import { useStudioValidation } from './useStudioValidation';
 import {
   commaList,
   collectStudioMediaReferenceUrls,
@@ -107,6 +109,14 @@ export const ProjectEditor = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const {
+    formRef,
+    getError,
+    applyZodError,
+    setFieldError,
+    clearFieldError,
+    clearErrors,
+  } = useStudioValidation();
   const [baseline, setBaseline] = useState(() => JSON.stringify({
     form,
     technologyInput,
@@ -170,10 +180,11 @@ export const ProjectEditor = ({
     };
   }, [cleanupSessionPromotedMedia]);
 
-  const updateForm = (updater: (current: PortfolioProject) => PortfolioProject) => {
+  const updateForm = (updater: (current: PortfolioProject) => PortfolioProject, fieldPath?: string) => {
     setForm(updater);
     setError(null);
     setSuccess(null);
+    if (fieldPath) clearFieldError(fieldPath);
   };
 
   const addLink = () => {
@@ -191,13 +202,13 @@ export const ProjectEditor = ({
     }));
   };
 
-  const updateLink = (index: number, patch: Partial<ContentLink>) => {
+  const updateLink = (index: number, patch: Partial<ContentLink>, fieldPath?: string) => {
     updateForm((current) => ({
       ...current,
       links: current.links.map((link, linkIndex) => (
         linkIndex === index ? { ...link, ...patch } : link
       )),
-    }));
+    }), fieldPath);
   };
 
   const addUploadedMedia = (upload: AdminImageUpload, role: UploadRole) => {
@@ -366,7 +377,9 @@ export const ProjectEditor = ({
       return;
     }
     if (!initial && sanitizeSlug(form.slug) === 'new-project') {
-      setError('Yeni projeyi kaydetmeden önce benzersiz bir slug girin.');
+      const message = 'Yeni projeyi kaydetmeden önce benzersiz bir slug girin.';
+      setError(message);
+      setFieldError('slug', message);
       return;
     }
 
@@ -409,9 +422,10 @@ export const ProjectEditor = ({
     }
     const parsed = safeParsePortfolioProject(candidate);
     if (!parsed.success) {
-      setError(readableError(parsed.error));
+      setError(applyZodError(parsed.error));
       return;
     }
+    clearErrors();
 
     saveInFlightRef.current = true;
     setSaving(true);
@@ -450,12 +464,12 @@ export const ProjectEditor = ({
   };
 
   return (
-    <form className="studio-editor" onSubmit={handleSubmit} aria-busy={busy} noValidate>
+    <form ref={formRef} className="studio-editor" onSubmit={handleSubmit} aria-busy={busy} noValidate>
       <header className="studio-editor__topbar">
         <div>
           <button type="button" className="studio-back-button" onClick={onRequestClose} disabled={busy}>← Projelere dön</button>
           <p className="studio-kicker">{initial ? 'Project editor' : 'New project'}</p>
-          <h2>{form.title.tr || 'İsimsiz proje'}</h2>
+          <h1>{form.title.tr || 'İsimsiz proje'}</h1>
           <p>{initial ? `Kalıcı URL: /work/${initial.slug}` : 'Yeni vaka çalışması taslağı'}</p>
         </div>
         <div className="studio-editor__actions">
@@ -475,28 +489,66 @@ export const ProjectEditor = ({
           {dirty ? <span className="studio-dirty-badge">Kaydedilmemiş değişiklik</span> : <span className="studio-saved-badge">Güncel</span>}
         </div>
         <div className="studio-form-grid">
-          <label className="studio-field"><span>Başlık · TR</span><input required maxLength={120} value={form.title.tr} onChange={(event) => updateForm((current) => ({ ...current, title: { ...current.title, tr: event.target.value } }))} /></label>
-          <label className="studio-field"><span>Title · EN</span><input required maxLength={120} value={form.title.en} onChange={(event) => updateForm((current) => ({ ...current, title: { ...current.title, en: event.target.value } }))} /></label>
-          <label className="studio-field studio-field--full"><span>Slug</span><input required value={form.slug} readOnly={Boolean(initial || mediaBoundSlug)} aria-describedby="project-slug-help" onChange={(event) => {
-            const slug = sanitizeSlug(event.target.value);
-            updateForm((current) => ({ ...current, slug, cover: { ...current.cover, slug } }));
-          }} /><small id="project-slug-help">{initial ? 'Yayın URL’lerini korumak için mevcut slug kilitlidir.' : mediaBoundSlug ? 'Public medya bu URL’ye bağlandığı için slug kilitlendi.' : 'Küçük harf, sayı ve tire kullanılır.'}</small></label>
-          <label className="studio-field studio-field--full"><span>Kısa anlatı · TR</span><textarea required rows={3} maxLength={360} value={form.dek.tr} onChange={(event) => updateForm((current) => ({ ...current, dek: { ...current.dek, tr: event.target.value } }))} /></label>
-          <label className="studio-field studio-field--full"><span>Short narrative · EN</span><textarea required rows={3} maxLength={360} value={form.dek.en} onChange={(event) => updateForm((current) => ({ ...current, dek: { ...current.dek, en: event.target.value } }))} /></label>
+          <StudioField label="Başlık · TR" error={getError('title.tr')}>
+            {(props) => <input {...props} required maxLength={120} value={form.title.tr} onChange={(event) => updateForm((current) => ({ ...current, title: { ...current.title, tr: event.target.value } }), 'title.tr')} />}
+          </StudioField>
+          <StudioField label="Title · EN" error={getError('title.en')}>
+            {(props) => <input {...props} required maxLength={120} value={form.title.en} onChange={(event) => updateForm((current) => ({ ...current, title: { ...current.title, en: event.target.value } }), 'title.en')} />}
+          </StudioField>
+          <StudioField
+            label="Slug"
+            className="studio-field--full"
+            error={getError('slug')}
+            helpId="project-slug-help"
+            helpText={initial ? 'Yayın URL’lerini korumak için mevcut slug kilitlidir.' : mediaBoundSlug ? 'Public medya bu URL’ye bağlandığı için slug kilitlendi.' : 'Küçük harf, sayı ve tire kullanılır.'}
+          >
+            {(props) => (
+              <input
+                {...props}
+                required
+                value={form.slug}
+                readOnly={Boolean(initial || mediaBoundSlug)}
+                onChange={(event) => {
+                  const slug = sanitizeSlug(event.target.value);
+                  updateForm((current) => ({ ...current, slug, cover: { ...current.cover, slug } }), 'slug');
+                }}
+              />
+            )}
+          </StudioField>
+          <StudioField label="Kısa anlatı · TR" className="studio-field--full" error={getError('dek.tr')}>
+            {(props) => <textarea {...props} required rows={3} maxLength={360} value={form.dek.tr} onChange={(event) => updateForm((current) => ({ ...current, dek: { ...current.dek, tr: event.target.value } }), 'dek.tr')} />}
+          </StudioField>
+          <StudioField label="Short narrative · EN" className="studio-field--full" error={getError('dek.en')}>
+            {(props) => <textarea {...props} required rows={3} maxLength={360} value={form.dek.en} onChange={(event) => updateForm((current) => ({ ...current, dek: { ...current.dek, en: event.target.value } }), 'dek.en')} />}
+          </StudioField>
         </div>
       </section>
 
       <section className="studio-editor-section" aria-labelledby="project-classification-title">
         <div className="studio-section-heading"><div><p className="studio-kicker">02 / Classification</p><h3 id="project-classification-title">Yayın ve sınıflandırma</h3></div></div>
         <div className="studio-form-grid studio-form-grid--compact">
-          <label className="studio-field"><span>Durum</span><select value={form.status} onChange={(event) => updateForm((current) => ({ ...current, status: event.target.value as PortfolioProject['status'] }))}><option value="draft">Taslak</option><option value="published">Yayında</option><option value="archived">Arşivde</option></select></label>
-          <label className="studio-field"><span>Disiplin</span><select value={form.discipline} onChange={(event) => updateForm((current) => ({ ...current, discipline: event.target.value as PortfolioProject['discipline'] }))}>{PROJECT_DISCIPLINES.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-          <label className="studio-field"><span>Format</span><select value={form.format} onChange={(event) => updateForm((current) => ({ ...current, format: event.target.value as PortfolioProject['format'] }))}>{PROJECT_FORMATS.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-          <label className="studio-field"><span>Sıra</span><input type="number" min={0} max={10000} value={form.order} onChange={(event) => updateForm((current) => ({ ...current, order: Number(event.target.value) }))} /></label>
-          <label className="studio-field"><span>Yıl</span><input type="number" min={2000} max={2100} value={form.year ?? ''} onChange={(event) => updateForm((current) => ({ ...current, year: event.target.value ? Number(event.target.value) : undefined }))} /></label>
+          <StudioField label="Durum" error={getError('status')}>
+            {(props) => <select {...props} value={form.status} onChange={(event) => updateForm((current) => ({ ...current, status: event.target.value as PortfolioProject['status'] }), 'status')}><option value="draft">Taslak</option><option value="published">Yayında</option><option value="archived">Arşivde</option></select>}
+          </StudioField>
+          <StudioField label="Disiplin" error={getError('discipline')}>
+            {(props) => <select {...props} value={form.discipline} onChange={(event) => updateForm((current) => ({ ...current, discipline: event.target.value as PortfolioProject['discipline'] }), 'discipline')}>{PROJECT_DISCIPLINES.map((value) => <option key={value} value={value}>{value}</option>)}</select>}
+          </StudioField>
+          <StudioField label="Format" error={getError('format')}>
+            {(props) => <select {...props} value={form.format} onChange={(event) => updateForm((current) => ({ ...current, format: event.target.value as PortfolioProject['format'] }), 'format')}>{PROJECT_FORMATS.map((value) => <option key={value} value={value}>{value}</option>)}</select>}
+          </StudioField>
+          <StudioField label="Sıra" error={getError('order')}>
+            {(props) => <input {...props} type="number" min={0} max={10000} value={form.order} onChange={(event) => updateForm((current) => ({ ...current, order: Number(event.target.value) }), 'order')} />}
+          </StudioField>
+          <StudioField label="Yıl" error={getError('year')}>
+            {(props) => <input {...props} type="number" min={2000} max={2100} value={form.year ?? ''} onChange={(event) => updateForm((current) => ({ ...current, year: event.target.value ? Number(event.target.value) : undefined }), 'year')} />}
+          </StudioField>
           <label className="studio-check"><input type="checkbox" checked={form.featured} onChange={(event) => updateForm((current) => ({ ...current, featured: event.target.checked }))} /><span>Seçili çalışma olarak öne çıkar</span></label>
-          <label className="studio-field studio-field--full"><span>Teknolojiler</span><input required value={technologyInput} onChange={(event) => setTechnologyInput(event.target.value)} /><small>Virgülle ayırın; 1–20 değer.</small></label>
-          <label className="studio-field studio-field--full"><span>Konular</span><input required value={topicInput} onChange={(event) => setTopicInput(event.target.value)} /><small>Virgülle ayırın; 1–12 değer.</small></label>
+          <StudioField label="Teknolojiler" className="studio-field--full" error={getError('technologies', true)} helpText="Virgülle ayırın; 1–20 değer.">
+            {(props) => <input {...props} required value={technologyInput} onChange={(event) => { setTechnologyInput(event.target.value); clearFieldError('technologies'); }} />}
+          </StudioField>
+          <StudioField label="Konular" className="studio-field--full" error={getError('topics', true)} helpText="Virgülle ayırın; 1–12 değer.">
+            {(props) => <input {...props} required value={topicInput} onChange={(event) => { setTopicInput(event.target.value); clearFieldError('topics'); }} />}
+          </StudioField>
         </div>
       </section>
 
@@ -505,10 +557,18 @@ export const ProjectEditor = ({
       <section className="studio-editor-section" aria-labelledby="project-cover-title">
         <div className="studio-section-heading"><div><p className="studio-kicker">03 / Visual system</p><h3 id="project-cover-title">Kapak ve medya</h3></div></div>
         <div className="studio-form-grid">
-          <label className="studio-field studio-field--full"><span>Kapak paleti</span><input required value={paletteInput} onChange={(event) => setPaletteInput(event.target.value)} /><small>2–6 adet altı haneli HEX değeri, virgülle ayrılmış.</small></label>
-          <label className="studio-field"><span>Görsel varyant</span><select value={form.cover.visualVariant} onChange={(event) => updateForm((current) => ({ ...current, cover: { ...current.cover, visualVariant: event.target.value as PortfolioProject['cover']['visualVariant'] } }))}>{coverVariants.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-          <label className="studio-field"><span>Kapak alt · TR</span><input required value={form.cover.alt.tr} onChange={(event) => updateForm((current) => ({ ...current, cover: { ...current.cover, alt: { ...current.cover.alt, tr: event.target.value } } }))} /></label>
-          <label className="studio-field"><span>Cover alt · EN</span><input required value={form.cover.alt.en} onChange={(event) => updateForm((current) => ({ ...current, cover: { ...current.cover, alt: { ...current.cover.alt, en: event.target.value } } }))} /></label>
+          <StudioField label="Kapak paleti" className="studio-field--full" error={getError('cover.palette', true)} helpText="2–6 adet altı haneli HEX değeri, virgülle ayrılmış.">
+            {(props) => <input {...props} required value={paletteInput} onChange={(event) => { setPaletteInput(event.target.value); clearFieldError('cover.palette'); }} />}
+          </StudioField>
+          <StudioField label="Görsel varyant" error={getError('cover.visualVariant')}>
+            {(props) => <select {...props} value={form.cover.visualVariant} onChange={(event) => updateForm((current) => ({ ...current, cover: { ...current.cover, visualVariant: event.target.value as PortfolioProject['cover']['visualVariant'] } }), 'cover.visualVariant')}>{coverVariants.map((value) => <option key={value} value={value}>{value}</option>)}</select>}
+          </StudioField>
+          <StudioField label="Kapak alt · TR" error={getError('cover.alt.tr')}>
+            {(props) => <input {...props} required value={form.cover.alt.tr} onChange={(event) => updateForm((current) => ({ ...current, cover: { ...current.cover, alt: { ...current.cover.alt, tr: event.target.value } } }), 'cover.alt.tr')} />}
+          </StudioField>
+          <StudioField label="Cover alt · EN" error={getError('cover.alt.en')}>
+            {(props) => <input {...props} required value={form.cover.alt.en} onChange={(event) => updateForm((current) => ({ ...current, cover: { ...current.cover, alt: { ...current.cover.alt, en: event.target.value } } }), 'cover.alt.en')} />}
+          </StudioField>
         </div>
         <MediaUploader onUploaded={addUploadedMedia} onBusyChange={setUploaderBusy} />
         {stagedMedia.length ? (
@@ -539,8 +599,12 @@ export const ProjectEditor = ({
             {form.media.map((item, index) => (
               <article className="studio-media-row" key={item.id}>
                 <div><strong>{item.role}</strong>{item.src ? <a href={localMediaPreviews[item.src] || item.src} target="_blank" rel="noreferrer">{localMediaPreviews[item.src] ? 'Yerel önizleme ↗' : 'Dosyayı aç ↗'}</a> : null}</div>
-                <label className="studio-field"><span>Alt · TR</span><input value={item.alt.tr} onChange={(event) => updateForm((current) => ({ ...current, media: current.media.map((media, mediaIndex) => mediaIndex === index ? { ...media, alt: { ...media.alt, tr: event.target.value } } : media) }))} /></label>
-                <label className="studio-field"><span>Alt · EN</span><input value={item.alt.en} onChange={(event) => updateForm((current) => ({ ...current, media: current.media.map((media, mediaIndex) => mediaIndex === index ? { ...media, alt: { ...media.alt, en: event.target.value } } : media) }))} /></label>
+                <StudioField label="Alt · TR" error={getError(`media.${index}.alt.tr`)}>
+                  {(props) => <input {...props} value={item.alt.tr} onChange={(event) => updateForm((current) => ({ ...current, media: current.media.map((media, mediaIndex) => mediaIndex === index ? { ...media, alt: { ...media.alt, tr: event.target.value } } : media) }), `media.${index}.alt.tr`)} />}
+                </StudioField>
+                <StudioField label="Alt · EN" error={getError(`media.${index}.alt.en`)}>
+                  {(props) => <input {...props} value={item.alt.en} onChange={(event) => updateForm((current) => ({ ...current, media: current.media.map((media, mediaIndex) => mediaIndex === index ? { ...media, alt: { ...media.alt, en: event.target.value } } : media) }), `media.${index}.alt.en`)} />}
+                </StudioField>
                 <button type="button" className="studio-text-button studio-text-button--danger" disabled={busy} onClick={() => removeReadyMedia(item)}>Medyayı kaldır</button>
               </article>
             ))}
@@ -554,10 +618,18 @@ export const ProjectEditor = ({
           {form.links.map((link, index) => (
             <fieldset className="studio-link-row" key={index}>
               <legend>Bağlantı {index + 1}</legend>
-              <label className="studio-field"><span>Tür</span><select value={link.kind} onChange={(event) => updateLink(index, { kind: event.target.value as ContentLink['kind'] })}>{linkKinds.map((kind) => <option key={kind} value={kind}>{kind}</option>)}</select></label>
-              <label className="studio-field"><span>Etiket · TR</span><input required value={link.label.tr} onChange={(event) => updateLink(index, { label: { ...link.label, tr: event.target.value } })} /></label>
-              <label className="studio-field"><span>Label · EN</span><input required value={link.label.en} onChange={(event) => updateLink(index, { label: { ...link.label, en: event.target.value } })} /></label>
-              <label className="studio-field studio-field--wide"><span>HTTPS veya site içi yol</span><input required type="url" value={link.href} onChange={(event) => updateLink(index, { href: event.target.value, newTab: event.target.value.startsWith('/') ? false : link.newTab })} /></label>
+              <StudioField label="Tür" error={getError(`links.${index}.kind`)}>
+                {(props) => <select {...props} value={link.kind} onChange={(event) => updateLink(index, { kind: event.target.value as ContentLink['kind'] }, `links.${index}.kind`)}>{linkKinds.map((kind) => <option key={kind} value={kind}>{kind}</option>)}</select>}
+              </StudioField>
+              <StudioField label="Etiket · TR" error={getError(`links.${index}.label.tr`)}>
+                {(props) => <input {...props} required value={link.label.tr} onChange={(event) => updateLink(index, { label: { ...link.label, tr: event.target.value } }, `links.${index}.label.tr`)} />}
+              </StudioField>
+              <StudioField label="Label · EN" error={getError(`links.${index}.label.en`)}>
+                {(props) => <input {...props} required value={link.label.en} onChange={(event) => updateLink(index, { label: { ...link.label, en: event.target.value } }, `links.${index}.label.en`)} />}
+              </StudioField>
+              <StudioField label="HTTPS veya site içi yol" className="studio-field--wide" error={getError(`links.${index}.href`)}>
+                {(props) => <input {...props} required type="url" value={link.href} onChange={(event) => updateLink(index, { href: event.target.value, newTab: event.target.value.startsWith('/') ? false : link.newTab }, `links.${index}.href`)} />}
+              </StudioField>
               <label className="studio-check"><input type="checkbox" checked={link.newTab} disabled={link.href.startsWith('/')} onChange={(event) => updateLink(index, { newTab: event.target.checked })} /><span>Yeni sekme</span></label>
               <button type="button" className="studio-text-button studio-text-button--danger" onClick={() => updateForm((current) => ({ ...current, links: current.links.filter((_, linkIndex) => linkIndex !== index) }))}>Bağlantıyı sil</button>
             </fieldset>
@@ -571,10 +643,18 @@ export const ProjectEditor = ({
       <section className="studio-editor-section" aria-labelledby="project-seo-title">
         <div className="studio-section-heading"><div><p className="studio-kicker">06 / Discovery</p><h3 id="project-seo-title">Arama görünümü</h3></div></div>
         <div className="studio-form-grid">
-          <label className="studio-field"><span>SEO başlık · TR</span><input required maxLength={70} value={form.seo.title.tr} onChange={(event) => updateForm((current) => ({ ...current, seo: { ...current.seo, title: { ...current.seo.title, tr: event.target.value } } }))} /></label>
-          <label className="studio-field"><span>SEO title · EN</span><input required maxLength={70} value={form.seo.title.en} onChange={(event) => updateForm((current) => ({ ...current, seo: { ...current.seo, title: { ...current.seo.title, en: event.target.value } } }))} /></label>
-          <label className="studio-field"><span>SEO açıklama · TR</span><textarea required rows={3} maxLength={180} value={form.seo.description.tr} onChange={(event) => updateForm((current) => ({ ...current, seo: { ...current.seo, description: { ...current.seo.description, tr: event.target.value } } }))} /></label>
-          <label className="studio-field"><span>SEO description · EN</span><textarea required rows={3} maxLength={180} value={form.seo.description.en} onChange={(event) => updateForm((current) => ({ ...current, seo: { ...current.seo, description: { ...current.seo.description, en: event.target.value } } }))} /></label>
+          <StudioField label="SEO başlık · TR" error={getError('seo.title.tr')}>
+            {(props) => <input {...props} required maxLength={70} value={form.seo.title.tr} onChange={(event) => updateForm((current) => ({ ...current, seo: { ...current.seo, title: { ...current.seo.title, tr: event.target.value } } }), 'seo.title.tr')} />}
+          </StudioField>
+          <StudioField label="SEO title · EN" error={getError('seo.title.en')}>
+            {(props) => <input {...props} required maxLength={70} value={form.seo.title.en} onChange={(event) => updateForm((current) => ({ ...current, seo: { ...current.seo, title: { ...current.seo.title, en: event.target.value } } }), 'seo.title.en')} />}
+          </StudioField>
+          <StudioField label="SEO açıklama · TR" error={getError('seo.description.tr')}>
+            {(props) => <textarea {...props} required rows={3} maxLength={180} value={form.seo.description.tr} onChange={(event) => updateForm((current) => ({ ...current, seo: { ...current.seo, description: { ...current.seo.description, tr: event.target.value } } }), 'seo.description.tr')} />}
+          </StudioField>
+          <StudioField label="SEO description · EN" error={getError('seo.description.en')}>
+            {(props) => <textarea {...props} required rows={3} maxLength={180} value={form.seo.description.en} onChange={(event) => updateForm((current) => ({ ...current, seo: { ...current.seo, description: { ...current.seo.description, en: event.target.value } } }), 'seo.description.en')} />}
+          </StudioField>
           <label className="studio-check studio-field--full"><input type="checkbox" checked={form.seo.noIndex} onChange={(event) => updateForm((current) => ({ ...current, seo: { ...current.seo, noIndex: event.target.checked } }))} /><span>Arama motorlarından gizle (noindex)</span></label>
         </div>
       </section>
