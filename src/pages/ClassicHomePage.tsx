@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { animate, motion, useInView, useMotionValue, useTransform } from 'framer-motion';
-import { ArrowDown, ArrowRight, ArrowUpRight, Command } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Box, Command } from 'lucide-react';
 import { Link } from 'wouter';
 import { useAppPreferences, localize } from '../context/AppPreferences';
 import { useContent } from '../context/Content';
@@ -49,6 +49,7 @@ const copy = {
     languagesLabel: 'iki dilli anlatım',
     scroll: 'Kaydır',
     statsLabel: 'Pratik özeti',
+    openCorridor: '3D koridoru aç',
   },
   en: {
     status: 'Open to work and collaboration conversations',
@@ -85,6 +86,7 @@ const copy = {
     languagesLabel: 'bilingual narrative',
     scroll: 'Scroll',
     statsLabel: 'Practice summary',
+    openCorridor: 'Open 3D corridor',
   },
 } as const;
 
@@ -112,8 +114,14 @@ const HOME_PROJECT_SLUGS = ['draw-or-die', 'archbuilder', 'peakactivity', 'attal
 // Hidden until the hero search is wired to real project search.
 const HERO_SEARCH_ENABLED = false;
 
-export default function ClassicHomePage() {
-  useEffect(() => { setViewMode('classic'); }, []);
+interface ClassicHomePageProps {
+  isHomeFallback?: boolean;
+}
+
+export default function ClassicHomePage({ isHomeFallback = false }: ClassicHomePageProps) {
+  useEffect(() => {
+    if (!isHomeFallback) setViewMode('classic');
+  }, [isHomeFallback]);
   const { settings, projects } = useContent();
   const { locale, motionEnabled } = useAppPreferences();
   const t = copy[locale];
@@ -151,9 +159,9 @@ export default function ClassicHomePage() {
   useDocumentMeta({
     title: localize(settings.defaultSeo.title, locale),
     description: localize(settings.defaultSeo.description, locale),
-    path: '/classic',
+    path: isHomeFallback ? '/' : '/classic',
     locale,
-    noIndex: true,
+    noIndex: isHomeFallback ? settings.defaultSeo.noIndex : true,
     type: 'profile',
     structuredData: {
       '@context': 'https://schema.org',
@@ -207,6 +215,14 @@ export default function ClassicHomePage() {
                 <Link href="/about" className="button button--ghost">{locale === 'tr' ? 'Profili oku' : 'Read the profile'}<ArrowUpRight aria-hidden="true" /></Link>
               )}
             </div>
+            <Link
+              href="/"
+              className="home-hero__corridor-link"
+              onClick={() => setViewMode('corridor')}
+            >
+              <Box aria-hidden="true" />
+              <span>{t.openCorridor}</span>
+            </Link>
           </div>
 
           {HERO_SEARCH_ENABLED ? (

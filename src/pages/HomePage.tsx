@@ -247,7 +247,6 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
   const spacing = branch || page ? DENSE_SPACING : SPACING;
   const stops = useMemo(() => corridorLayout(entries.length, undefined, spacing, (index) => entries[index]?.tight ?? false).stops, [entries, spacing]);
 
-  useEffect(() => { setViewMode('corridor'); }, []);
   const stageRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<CorridorScene | null>(null);

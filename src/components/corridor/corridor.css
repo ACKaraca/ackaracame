@@ -410,6 +410,47 @@
   .corridor-index__meta { display: none; }
 }
 
+@media (max-width: 480px) {
+  .corridor-hud--top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.55rem;
+    padding: 0.75rem 1rem;
+    background: var(--corridor-glass);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--corridor-line);
+  }
+  .corridor-brand { gap: 0.25rem; }
+  .corridor-brand strong { font-size: 1.05rem; }
+  .corridor-brand span { font-size: 0.68rem; }
+  .corridor-hud__actions { justify-content: flex-start; gap: 0.4rem; }
+  .corridor-chip { min-height: 2.5rem; padding: 0 0.75rem; font-size: 0.82rem; }
+  .corridor-chip--round { width: 2.5rem; min-width: 2.5rem; padding: 0; }
+  .corridor-intro {
+    top: 10.5rem;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    align-content: start;
+    gap: 0.8rem;
+    padding: 1rem 1rem 2rem;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+  }
+  .corridor:not([data-start]) .corridor-intro { pointer-events: none; }
+  .corridor-intro__status { max-width: 100%; padding: 0.4rem 0.75rem; font-size: 0.78rem; }
+  .corridor-intro__headline { font-size: clamp(2rem, 11vw, 2.75rem); }
+  .corridor-intro__body { font-size: 0.95rem; line-height: 1.5; }
+  .corridor-intro__stats { flex-wrap: wrap; gap: 0.9rem 1.5rem; }
+  .corridor-cta,
+  .corridor-next { min-height: 2.5rem; padding: 0.75rem 1.2rem; font-size: 0.92rem; }
+  .corridor-hud--info { left: 1rem; right: 1rem; bottom: 1rem; }
+  .corridor-index { padding-top: 11rem; }
+}
+
 /* Wall look buttons: phones only, crossed so the thumb sits away from the wall being shown. */
 .corridor-look { display: none; }
 @media (max-aspect-ratio: 1/1) {

@@ -108,12 +108,13 @@ const ScrollManager = () => {
 
 const PublicRoutes = () => {
   const { base } = useRouter();
+  const viewMode = useViewMode();
   const permanentRoutes = base !== ENGLISH_PREFIX;
 
   return (
     <Switch>
-      <Route path="/">{() => <HomePage />}</Route>
-      <Route path="/classic" component={ClassicHomePage} />
+      <Route path="/">{() => (viewMode === 'corridor' ? <HomePage /> : <ClassicHomePage isHomeFallback />)}</Route>
+      <Route path="/classic">{() => <ClassicHomePage />}</Route>
       <Route path="/work">{() => <ViewRoute page="work"><WorkPage /></ViewRoute>}</Route>
       <Route path="/work/:slug" component={ProjectPage} />
       <Route path="/about">{() => <ViewRoute page="about"><AboutPage /></ViewRoute>}</Route>
@@ -163,7 +164,7 @@ const PublicFrame = () => {
   // The home corridor draws its own HUD in place of the site chrome.
   const [location] = useLocation();
   const viewMode = useViewMode();
-  const corridor = location === '/' || (viewMode === 'corridor' && isCorridorPage(location));
+  const corridor = viewMode === 'corridor' && (location === '/' || isCorridorPage(location));
   return (
     <>
       <a className="skip-link" href="#main-content">İçeriğe geç / Skip to content</a>

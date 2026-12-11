@@ -5,6 +5,7 @@ import { useAppPreferences, localize } from '../../context/AppPreferences';
 import type { JournalEntry, PortfolioProject, SiteSettings } from '../../domain/content';
 import { useLocaleHref } from '../../hooks/useLocaleHref';
 import { availabilityLabel } from '../../lib/availability';
+import { setViewMode } from '../../lib/viewMode';
 
 interface SiteHeaderProps {
   settings: SiteSettings;
@@ -108,7 +109,11 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
         </nav>
 
         <div className="site-header__actions">
-          <Link href={localeHref('/')} className="locale-button site-header__corridor">
+          <Link
+            href={localeHref('/')}
+            className="locale-button site-header__corridor"
+            onClick={() => setViewMode('corridor')}
+          >
             <Box aria-hidden="true" />{locale === 'tr' ? '3D görünüm' : '3D view'}
           </Link>
           <button
@@ -150,6 +155,32 @@ export const SiteHeader = ({ settings }: SiteHeaderProps) => {
               <span>0{index + 1}</span>{item[locale]}
             </Link>
           ))}
+          <div className="mobile-nav__utilities">
+            <button
+              type="button"
+              className="mobile-nav__utility"
+              onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+              aria-label={locale === 'tr' ? 'Renk temasını değiştir' : 'Toggle colour theme'}
+            >
+              {resolvedTheme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+              <span>
+                {resolvedTheme === 'dark'
+                  ? (locale === 'tr' ? 'Açık tema' : 'Light theme')
+                  : (locale === 'tr' ? 'Koyu tema' : 'Dark theme')}
+              </span>
+            </button>
+            <Link
+              href={localeHref('/')}
+              className="mobile-nav__utility mobile-nav__utility--corridor"
+              onClick={() => {
+                setViewMode('corridor');
+                setMenuOpen(false);
+              }}
+            >
+              <Box aria-hidden="true" />
+              <span>{locale === 'tr' ? '3D görünüm' : '3D view'}</span>
+            </Link>
+          </div>
           <div className="mobile-nav__status">
             <i aria-hidden="true" />
             {availabilityLabel(settings.availability, locale)}

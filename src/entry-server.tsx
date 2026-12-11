@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { renderToString } from 'react-dom/server';
-import { Route, Router, Switch, useLocation, useRouter } from 'wouter';
+import { Route, Router, Switch, useRouter } from 'wouter';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { AppPreferencesProvider, localize, type Locale } from './context/AppPreferences';
@@ -20,7 +20,6 @@ import {
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import ClassicHomePage from './pages/ClassicHomePage';
-import HomePage from './pages/HomePage';
 import JournalEntryPage from './pages/JournalEntryPage';
 import JournalPage from './pages/JournalPage';
 import LabPage from './pages/LabPage';
@@ -46,8 +45,8 @@ const StaticRoutes = () => {
   const permanentRoutes = base !== ENGLISH_PREFIX;
   return (
     <Switch>
-      <Route path="/">{() => <HomePage />}</Route>
-      <Route path="/classic" component={ClassicHomePage} />
+      <Route path="/">{() => <ClassicHomePage isHomeFallback />}</Route>
+      <Route path="/classic">{() => <ClassicHomePage />}</Route>
       <Route path="/work" component={WorkPage} />
       <Route path="/work/:slug" component={ProjectPage} />
       <Route path="/about" component={AboutPage} />
@@ -79,14 +78,12 @@ const StaticRoutes = () => {
 
 const StaticFrame = () => {
   const { settings, projects, journal } = useContent();
-  // The home corridor draws its own HUD in place of the site chrome.
-  const corridor = useLocation()[0] === '/';
   return (
     <>
       <a className="skip-link" href="#main-content">İçeriğe geç / Skip to content</a>
-      {corridor ? null : <SiteHeader settings={settings} projects={projects} journal={journal} />}
+      <SiteHeader settings={settings} projects={projects} journal={journal} />
       <StaticRoutes />
-      {corridor ? null : <SiteFooter settings={settings} showJournal={journal.length > 0} />}
+      <SiteFooter settings={settings} showJournal={journal.length > 0} />
     </>
   );
 };
