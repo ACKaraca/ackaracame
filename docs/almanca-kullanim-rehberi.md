@@ -11,7 +11,7 @@ Sayfa: https://ackaraca.me/journal/almanca-yolculugu
 
 1. Sayfanın en altındaki **Sahip girişi** düğmesine bas.
 2. Studio'daki e-posta ve şifreni gir, ardından doğrulayıcı uygulamandaki 6 haneli kodu yaz.
-3. Giriş, o sekme açık kaldığı sürece geçerli. **Çıkış** ile ziyaretçi görünümüne dönersin.
+3. Giriş o cihazda 7 gün açık kalır ve sayfa doğrudan sahip görünümüyle açılır. **Çıkış** ile ziyaretçi görünümüne dönersin. Aynı cihazda Studio da bu süre boyunca giriş istemez.
 
 ## 3. İlk ünite: "Henüz ünite yok"
 

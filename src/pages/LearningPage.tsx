@@ -13,6 +13,7 @@ import {
   type PublicLearning,
 } from '../domain/learning';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { isRemembered, setRemembered } from '../lib/firebase/remember';
 import { LOCAL_DEV, loadPublicLearning } from '../lib/learning/backend';
 import '../styles/learning.css';
 
@@ -65,7 +66,7 @@ const subscribeNever = () => () => undefined;
 const useBrowserValue = <T,>(read: () => T, onServer: T) => useSyncExternalStore(subscribeNever, read, () => onServer);
 const readOwnerAsked = () => (LOCAL_DEV
   ? new URLSearchParams(window.location.search).has('sahip')
-  : window.sessionStorage.getItem(OWNER_FLAG) === '1');
+  : window.sessionStorage.getItem(OWNER_FLAG) === '1' || isRemembered());
 
 const level = (minutes: number) => (minutes <= 0 ? 0 : minutes < 60 ? 1 : minutes < 180 ? 2 : minutes < 300 ? 3 : 4);
 
@@ -93,6 +94,7 @@ export default function LearningPage() {
   const ownerReady = useCallback(() => window.sessionStorage.setItem(OWNER_FLAG, '1'), []);
   const ownerExit = useCallback(() => {
     window.sessionStorage.removeItem(OWNER_FLAG);
+    setRemembered(false);
     setChoice(false);
   }, []);
 
