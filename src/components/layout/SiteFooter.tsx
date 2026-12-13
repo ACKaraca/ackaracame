@@ -31,6 +31,7 @@ export const SiteFooter = ({ settings, showJournal = false }: { settings: SiteSe
             <Link href={localeHref('/about')}>{locale === 'tr' ? 'Profil' : 'Profile'}</Link>
             <Link href={localeHref('/lab')}>Lab</Link>
             {showJournal ? <Link href={localeHref('/journal')}>Journal</Link> : null}
+            <Link href={localeHref('/journal/almanca-yolculugu')}>{locale === 'tr' ? 'Almanca yolculuğu' : 'German journey'}</Link>
           </div>
           <div>
             <span>{locale === 'tr' ? 'Bağlantılar' : 'Links'}</span>

@@ -15,12 +15,12 @@ export const PAGE_PALETTES: string[][] = [['#5c74ff', '#45d0bf'], ['#e8a33d', '#
 
 const labels = {
   tr: {
-    home: 'Ana koridor', work: 'Tüm işler', contact: 'İletişim', page: 'Sayfa', read: 'Yazıyı oku', form: 'Mesaj formu',
+    home: 'Ana koridor', german: 'Almanca yolculuğu', work: 'Tüm işler', contact: 'İletişim', page: 'Sayfa', read: 'Yazıyı oku', form: 'Mesaj formu',
     sendEmail: 'E-posta gönder', company: 'Şirket', updated: 'Son güncelleme',
     titles: { work: 'İşler', about: 'Hakkımda', lab: 'Lab', journal: 'Günlük', contact: 'İletişim', privacy: 'Gizlilik', terms: 'Koşullar' },
   },
   en: {
-    home: 'Main corridor', work: 'All work', contact: 'Contact', page: 'Page', read: 'Read the entry', form: 'Message form',
+    home: 'Main corridor', german: 'German journey', work: 'All work', contact: 'Contact', page: 'Page', read: 'Read the entry', form: 'Message form',
     sendEmail: 'Send an email', company: 'Company', updated: 'Last updated',
     titles: { work: 'Work', about: 'About', lab: 'Lab', journal: 'Journal', contact: 'Contact', privacy: 'Privacy', terms: 'Terms' },
   },
@@ -113,6 +113,7 @@ export const pageCorridorEntries = (page: CorridorPage, { locale, settings, proj
         ...list.map((entry) => note(entry.slug, localize(entry.title, locale), entry.topics.slice(0, 3).join(' · '), localize(entry.excerpt, locale), {
           palette: entry.cover.palette, cta: { label: l.read, href: journalEntryPath(entry) },
         })),
+        ...(page === 'journal' ? [portal('german', l.german, '/journal/almanca-yolculugu', { palette: PAGE_PALETTES[2]! })] : []),
         portal('work', l.work, '/work'),
       ];
     }

@@ -42,6 +42,7 @@ const copy = {
     about: 'Hakkımda',
     lab: 'Lab',
     journal: 'Günlük',
+    german: 'Almanca yolculuğu',
     heading: 'Ahmet Cem Karaca — portfolyo',
     theme: 'Renk temasını değiştir',
     home: 'Ana koridor',
@@ -96,6 +97,7 @@ const copy = {
     about: 'About',
     lab: 'Lab',
     journal: 'Journal',
+    german: 'German journey',
     heading: 'Ahmet Cem Karaca — portfolio',
     theme: 'Toggle colour theme',
     home: 'Home',
@@ -297,6 +299,8 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
       portal('about', t.about, '/about', 1),
       ...(lab.length > 0 ? [portal('lab', t.lab, '/lab', 2)] : []),
       ...(journal.length > 0 ? [portal('journal', t.journal, '/journal', 3)] : []),
+      // Always shown: the German journey has no journal entries of its own, so the Journal door can be hidden.
+      portal('german', t.german, '/journal/almanca-yolculugu', 2),
       companyEntry(locale),
       portal('contact', t.contact, '/contact', 4),
     ];
@@ -309,6 +313,7 @@ export default function HomePage({ page }: { page?: CorridorPage }) {
       { label: t.about, href: '/about' },
       ...(lab.length > 0 ? [{ label: t.lab, href: '/lab' }] : []),
       ...(journal.length > 0 ? [{ label: t.journal, href: '/journal' }] : []),
+      { label: t.german, href: '/journal/almanca-yolculugu' },
       { label: t.contact, href: '/contact' },
     ];
     const footer: MenuItem[] = [
