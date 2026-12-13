@@ -63,7 +63,7 @@ nesnesi. Tanımlanmayan alan kabul edilmez.
 | `volume` | sayı | evet | 1–4 |
 | `day` | sayı | evet | Ünitenin, cildin kaçıncı gününde çalışıldığı (kitaptaki "Tag N") |
 | `title` | metin | evet | En çok 120 karakter |
-| `words` | dizi | hayır | En çok 80 kelime |
+| `words` | dizi | hayır | En çok 100 kelime |
 | `exercises` | dizi | hayır | En çok 40 alıştırma |
 | `audio` | dizi | hayır | En çok 12 ses |
 | `speaking` | dizi | hayır | En çok 10 görev |
@@ -97,8 +97,8 @@ numarayla uyuşmazsa dosya reddedilir.
 | `tr` | evet | Türkçe karşılık; kartın ön yüzünde yalnız bu görünür |
 | `example` | hayır | Tek örnek cümle. Kitabın kelime listesinde yoktur; ünitenin okuma ya da dikte metninden alınabilir |
 
-Bir ünitede 80'den çok kelime varsa (1. ünitede 95) sayılar gibi sıralı listeler
-karta alınmaz; onlar `audio` altında dinlenir.
+Bir ünitede 100'den çok kelime varsa sayılar gibi sıralı listeler karta alınmaz;
+onlar `audio` altında dinlenir.
 
 Ünite başlatıldığında her kelime kendiliğinden bir tekrar kartı olur. Kartın sesi
 `article + de` metninden sitede üretilir.
