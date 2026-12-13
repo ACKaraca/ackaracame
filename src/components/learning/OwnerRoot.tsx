@@ -80,5 +80,5 @@ const SignIn = ({ onReady, onExit }: Props) => {
 export default function OwnerRoot(props: Props) {
   // Development runs on the local store without a sign-in; see lib/learning/backend.ts.
   if (LOCAL_DEV) return <Loaded {...props} />;
-  return <AdminAuthProvider><SignIn {...props} /></AdminAuthProvider>;
+  return <AdminAuthProvider remember><SignIn {...props} /></AdminAuthProvider>;
 }

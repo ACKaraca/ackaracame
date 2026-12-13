@@ -57,7 +57,7 @@ export const Guide = () => (
     <ul className="almanca-notes">
       <li>Fotoğraf kontrolü, konuşma ve seslendirme toplamda saatte 120 kez çalışır.</li>
       <li>Fotoğraflar ve ses kayıtları saklanmaz; yalnız sonuçları kaydedilir.</li>
-      <li>Giriş, sekme açık kaldığı sürece geçerlidir.</li>
+      <li>Giriş bu cihazda 7 gün açık kalır; sayfa doğrudan sahip ekranıyla açılır. <strong>Çıkış</strong> hemen kapatır. Aynı cihazda Studio da bu süre boyunca giriş istemez.</li>
     </ul>
   </>
 );
