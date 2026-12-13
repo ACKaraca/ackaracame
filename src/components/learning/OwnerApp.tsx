@@ -9,6 +9,7 @@ import {
   type StoredUnit,
 } from '../../domain/learning';
 import type { OwnerBackend } from '../../lib/learning/backend';
+import { Guide } from './Guide';
 import { Listening, Notebook, PhotoCheck, Review, Speaking } from './views';
 
 const TIMER_KEY = 'almanca-timer';
@@ -141,6 +142,7 @@ export default function OwnerApp({ backend, onExit }: { backend: OwnerBackend; o
     </div>
   );
 
+  if (view === 'rehber') return sub('Nasıl kullanılır', <Guide />);
   if (view === 'hata') return sub('Hata defteri', <Notebook errors={data.errors} />);
   if (view === 'kelime') return sub('Kelime tekrarı', <Review cards={data.cards} backend={backend} put={put} />);
   if (unit && view === 'foto') {
@@ -202,6 +204,7 @@ export default function OwnerApp({ backend, onExit }: { backend: OwnerBackend; o
             Üniteyi bitir
           </button>
         ) : null}
+        <a className="almanca-link" href="#rehber">Nasıl kullanılır</a>
         <button type="button" className="almanca-link" onClick={onExit}>Çıkış</button>
       </p>
     </div>
