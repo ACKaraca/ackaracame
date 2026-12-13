@@ -42,15 +42,39 @@ export const enqueueRebuildOperation = ({
   };
 };
 
+export const inspectRebuildDispatchState = ({ current, dispatcherId, nowMs }) => {
+  const requestedRevision = safeRevision(current.requestedRevision);
+  const lastDispatchedRevision = safeRevision(current.lastDispatchedRevision);
+  if (requestedRevision <= lastDispatchedRevision) {
+    return {
+      outcome: 'already-dispatched',
+      acceptedRevision: lastDispatchedRevision
+    };
+  }
+  const hasLease = current.status === 'dispatching'
+    && current.dispatcherId === dispatcherId
+    && current.leaseExpiresAtMs > nowMs;
+  if (!hasLease) {
+    return { outcome: 'lease-lost' };
+  }
+  const dispatchNotBeforeAtMs = Number.isFinite(current.dispatchNotBeforeAtMs)
+    ? current.dispatchNotBeforeAtMs
+    : 0;
+  if (dispatchNotBeforeAtMs > nowMs) {
+    return {
+      outcome: 'debounced',
+      dispatchNotBeforeAtMs,
+      leaseExpiresAtMs: current.leaseExpiresAtMs
+    };
+  }
+  return { outcome: 'ready' };
+};
+
 export const beginRebuildDispatch = ({ current, dispatcherId, nowMs, leaseMs }) => {
-  if (
-    current.status !== 'dispatching'
-    || current.dispatcherId !== dispatcherId
-    || current.leaseExpiresAtMs <= nowMs
-    || (current.dispatchNotBeforeAtMs || 0) > nowMs
-  ) return null;
+  if (inspectRebuildDispatchState({ current, dispatcherId, nowMs }).outcome !== 'ready') {
+    return null;
+  }
   const revision = safeRevision(current.requestedRevision);
-  if (revision <= safeRevision(current.lastDispatchedRevision)) return null;
   return {
     dispatch: {
       revision,
@@ -90,7 +114,11 @@ export const claimRebuildDispatcher = ({
     && current.dispatcherId.length > 0
     && current.leaseExpiresAtMs > nowMs;
   if (activeDispatcher && current.dispatcherId !== dispatcherId) {
-    return { outcome: 'waiting', state: {} };
+    return {
+      outcome: 'waiting',
+      leaseExpiresAtMs: current.leaseExpiresAtMs,
+      state: {}
+    };
   }
   return {
     outcome: 'owned',

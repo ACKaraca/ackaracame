@@ -22,7 +22,7 @@ const FONT = '"Manrope Variable", system-ui, sans-serif';
  * A thin menu strip bevelled 45° across a corridor corner. The camera owner moves it each
  * frame with `place`; `pick` maps a hit's UV back to a menu item.
  */
-export const createMenuStrip = (items: MenuItem[], corner: MenuCorner, dark: boolean) => {
+export const createMenuStrip = (items: MenuItem[], corner: MenuCorner, dark: boolean, onRedraw?: () => void) => {
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_W;
   canvas.height = CANVAS_H;
@@ -38,9 +38,10 @@ export const createMenuStrip = (items: MenuItem[], corner: MenuCorner, dark: boo
   let ranges: Array<[number, number]> = [];
   let hover = -1;
   let isDark = dark;
+  let disposed = false;
 
   const draw = () => {
-    if (!context) return;
+    if (!context || disposed) return;
     // Keep the white type under the bloom threshold, or the strip near the camera flares.
     material.color.setScalar(isDark ? 0.78 : 1);
     const ink = isDark ? '#f6f5f2' : '#0b0b0b';
@@ -79,7 +80,12 @@ export const createMenuStrip = (items: MenuItem[], corner: MenuCorner, dark: boo
     texture.needsUpdate = true;
   };
   draw();
-  void document.fonts?.ready.then(draw);
+  if (document.fonts && document.fonts.status !== 'loaded') {
+    void document.fonts.ready.then(() => {
+      draw();
+      onRedraw?.();
+    });
+  }
 
   const signX = corner === 'top-left' ? -1 : 1;
   const signY = corner === 'top-left' ? 1 : -1;
@@ -145,6 +151,7 @@ export const createMenuStrip = (items: MenuItem[], corner: MenuCorner, dark: boo
       draw();
     },
     dispose: () => {
+      disposed = true;
       geometry.dispose();
       material.dispose();
       texture.dispose();

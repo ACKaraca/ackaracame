@@ -1,7 +1,6 @@
 import { localize, type Locale } from '../../context/AppPreferences';
 import type { Media, PortfolioProject } from '../../domain/content';
-import { stageLabels, toneLabels } from '../../lib/projectLabels';
-import { disciplineLabels, gameLabel } from '../projects/ProjectCard';
+import { disciplineLabels, gameLabel, stageLabels, toneLabels } from '../../lib/projectLabels';
 
 export type EntryKind = 'project' | 'page' | 'note' | 'image';
 

@@ -96,6 +96,11 @@ export const AppPreferencesProvider = ({ children, routeLocale, defaultLocale = 
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    const lockedLocale = document.documentElement.dataset.langLock;
+    if (lockedLocale === 'tr' || lockedLocale === 'en') {
+      document.documentElement.lang = lockedLocale;
+      return;
+    }
     document.documentElement.lang = locale;
   }, [locale]);
 

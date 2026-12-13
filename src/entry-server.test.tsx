@@ -75,4 +75,36 @@ describe('localized static portfolio output', () => {
     expect(html).not.toContain('Çalışmayı başlat');
     expect(render('/en/journal/almanca-yolculugu')).toContain('language certificate');
   });
+
+  it('renders single-language skip links and target-language locale toggles in SSR markup', () => {
+    const trHtml = render('/work');
+    expect(trHtml).toContain('<a class="skip-link" href="#main-content">İçeriğe geç</a>');
+    expect(trHtml).not.toContain('İçeriğe geç / Skip to content');
+    expect(trHtml).toContain('lang="en"');
+    expect(trHtml).toContain('<span class="sr-only">— Switch to English</span>');
+    expect(trHtml).not.toContain('aria-label="Switch to English"');
+
+    const enHtml = render('/en/work');
+    expect(enHtml).toContain('<a class="skip-link" href="#main-content">Skip to content</a>');
+    expect(enHtml).not.toContain('İçeriğe geç / Skip to content');
+    expect(enHtml).toContain('lang="tr"');
+    expect(enHtml).toContain('<span class="sr-only">— Türkçeye geç</span>');
+  });
+
+  it('prerenders /, /classic, /work, and /about without throwing or hiding reveal content', () => {
+    const homeHtml = render('/');
+    const classicHtml = render('/classic');
+    const workHtml = render('/work');
+    const aboutHtml = render('/about');
+
+    expect(homeHtml).toContain('corridor');
+    expect(classicHtml).toContain('availability--enter');
+    expect(classicHtml).toContain('stats-band');
+    expect(workHtml).toContain('project-grid--archive');
+    expect(aboutHtml).toContain('architecture-portfolio');
+
+    for (const html of [homeHtml, classicHtml, workHtml, aboutHtml]) {
+      expect(html).not.toContain('reveal--hidden');
+    }
+  });
 });

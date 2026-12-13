@@ -140,4 +140,122 @@ describe('legacy pafta safety boundary', () => {
     expect(mocks.callable).toHaveBeenCalledTimes(2);
     warning.mockRestore();
   });
+
+  it('renders an h1 outside the loading live region', () => {
+    const location = memoryLocation({ path: `/pafta/${code}`, static: true });
+    mocks.callable.mockReturnValue(new Promise(() => undefined));
+
+    render(
+      <Router hook={location.hook}>
+        <AppPreferencesProvider>
+          <LegacyPaftaPage />
+        </AppPreferencesProvider>
+      </Router>,
+    );
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Sunum paftaları' });
+    const status = screen.getByRole('status');
+    expect(heading).toBeInTheDocument();
+    expect(status).not.toContainElement(heading);
+  });
+
+  it('keeps headings and interactive controls outside alert and status live regions', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const location = memoryLocation({ path: `/pafta/${code}`, static: true });
+    mocks.callable
+      .mockRejectedValueOnce(new Error('network error'))
+      .mockResolvedValueOnce({ data: { ok: true, pafta: null } });
+
+    render(
+      <Router hook={location.hook}>
+        <AppPreferencesProvider>
+          <LegacyPaftaPage />
+        </AppPreferencesProvider>
+      </Router>,
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.querySelector('h1, a, button')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Dijital pafta güvenli biçimde yüklenemedi.' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yeniden dene' }));
+
+    const status = await screen.findByRole('status');
+    expect(status.querySelector('h1, a, button')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Bu dijital pafta artık yayında değil.' })).toBeInTheDocument();
+    warning.mockRestore();
+  });
+
+  it('exposes focusable region, label-in-name thumbnails, grouped zoom controls, and layout zoom scaling', async () => {
+    const secondImage = 'https://firebasestorage.googleapis.com/v0/b/ackaracame/o/images%2Fpaftas%2Fboard-2.webp?alt=media';
+    const location = memoryLocation({ path: `/pafta/${code}`, static: true });
+    mocks.callable.mockResolvedValue({
+      data: {
+        ok: true,
+        pafta: {
+          ...publishedPafta,
+          images: [approvedImage, secondImage],
+        },
+      },
+    });
+
+    render(
+      <Router hook={location.hook}>
+        <AppPreferencesProvider>
+          <LegacyPaftaPage />
+        </AppPreferencesProvider>
+      </Router>,
+    );
+
+    const viewport = await screen.findByRole('region', { name: 'Pafta görseli alanı' });
+    expect(viewport).toHaveAttribute('tabindex', '0');
+
+    const thumb1 = screen.getByRole('button', { name: /^01\b/ });
+    const thumb2 = screen.getByRole('button', { name: /^02\b/ });
+    expect(thumb1).toHaveAttribute('aria-current', 'true');
+    expect(thumb2).not.toHaveAttribute('aria-current');
+
+    const controlsGroup = screen.getByRole('group', { name: 'Yakınlaştırma kontrolleri' });
+    expect(controlsGroup).toBeInTheDocument();
+
+    const boardImg = screen.getByRole('img', { name: /Pafta görseli 1/ });
+    Object.defineProperty(viewport, 'offsetWidth', { configurable: true, value: 832 });
+    Object.defineProperty(viewport, 'offsetHeight', { configurable: true, value: 632 });
+    Object.defineProperty(boardImg, 'naturalWidth', { configurable: true, value: 1600 });
+    Object.defineProperty(boardImg, 'naturalHeight', { configurable: true, value: 1200 });
+
+    fireEvent.load(boardImg);
+
+    expect(boardImg.style.transform).toBe('');
+    expect(boardImg.style.width).toBe('800px');
+    expect(boardImg.style.height).toBe('600px');
+    expect(boardImg.style.maxWidth).toBe('none');
+    expect(boardImg.style.maxHeight).toBe('none');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Görseli küçült' }));
+    expect(boardImg.style.width).toBe('600px');
+    expect(boardImg.style.height).toBe('450px');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Görseli büyüt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Görseli büyüt' }));
+    expect(boardImg.style.width).toBe('1000px');
+    expect(boardImg.style.height).toBe('750px');
+    expect(boardImg.style.transform).toBe('');
+
+    viewport.scrollTop = 120;
+    viewport.scrollLeft = 80;
+    fireEvent.click(screen.getByRole('button', { name: 'Görseli alana sığdır' }));
+    expect(boardImg.style.width).toBe('800px');
+    expect(boardImg.style.height).toBe('600px');
+    expect(viewport.scrollTop).toBe(0);
+    expect(viewport.scrollLeft).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Görseli büyüt' }));
+    viewport.scrollTop = 90;
+    viewport.scrollLeft = 60;
+    fireEvent.click(thumb2);
+    expect(viewport.scrollTop).toBe(0);
+    expect(viewport.scrollLeft).toBe(0);
+    expect(screen.getByRole('img', { name: /Pafta görseli 2/ })).toHaveAttribute('src', secondImage);
+  });
 });

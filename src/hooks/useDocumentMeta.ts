@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { Locale } from '../context/AppPreferences';
 import { siteSettings } from '../data/portfolio';
 import { SITE_ORIGIN, absoluteLocaleUrl, localeAlternates } from '../lib/localeRouting';
@@ -8,6 +8,7 @@ interface DocumentMetaOptions {
   description: string;
   path?: string;
   locale: Locale;
+  contentLocale?: Locale;
   image?: string;
   noIndex?: boolean;
   type?: 'website' | 'article' | 'profile';
@@ -59,17 +60,29 @@ export const useDocumentMeta = ({
   description,
   path = '/',
   locale,
+  contentLocale,
   image = '/og.png',
   noIndex = false,
   type = 'website',
   structuredData,
 }: DocumentMetaOptions) => {
+  const serializedStructuredData = useMemo(
+    () => (structuredData ? JSON.stringify(structuredData).replace(/</g, '\\u003c') : null),
+    [structuredData],
+  );
+
   useEffect(() => {
+    const documentLocale = contentLocale ?? locale;
     const effectiveNoIndex = noIndex || siteSettings.defaultSeo.noIndex;
-    const canonical = absoluteLocaleUrl(path, locale);
+    const canonical = absoluteLocaleUrl(path, documentLocale);
     const imageUrl = new URL(image, SITE_ORIGIN).toString();
     document.title = title;
-    document.documentElement.lang = locale;
+    if (contentLocale) {
+      document.documentElement.dataset.langLock = contentLocale;
+    } else {
+      delete document.documentElement.dataset.langLock;
+    }
+    document.documentElement.lang = documentLocale;
     upsertCanonical(canonical);
     const alternates = syncLocaleAlternates(path);
     upsertMeta('meta[name="description"]', { name: 'description', content: description });
@@ -81,9 +94,9 @@ export const useDocumentMeta = ({
     upsertMeta('meta[property="og:description"]', { property: 'og:description', content: description });
     upsertMeta('meta[property="og:url"]', { property: 'og:url', content: canonical });
     upsertMeta('meta[property="og:type"]', { property: 'og:type', content: type });
-    upsertMeta('meta[property="og:locale"]', { property: 'og:locale', content: locale === 'tr' ? 'tr_TR' : 'en_GB' });
+    upsertMeta('meta[property="og:locale"]', { property: 'og:locale', content: documentLocale === 'tr' ? 'tr_TR' : 'en_GB' });
     if (alternates) {
-      upsertMeta('meta[property="og:locale:alternate"]', { property: 'og:locale:alternate', content: locale === 'tr' ? 'en_GB' : 'tr_TR' });
+      upsertMeta('meta[property="og:locale:alternate"]', { property: 'og:locale:alternate', content: documentLocale === 'tr' ? 'en_GB' : 'tr_TR' });
     } else {
       document.head.querySelector('meta[property="og:locale:alternate"]')?.remove();
     }
@@ -93,18 +106,27 @@ export const useDocumentMeta = ({
     upsertMeta('meta[name="twitter:description"]', { name: 'twitter:description', content: description });
     upsertMeta('meta[name="twitter:image"]', { name: 'twitter:image', content: imageUrl });
 
+    return () => {
+      if (contentLocale && document.documentElement.dataset.langLock === contentLocale) {
+        delete document.documentElement.dataset.langLock;
+        document.documentElement.lang = locale;
+      }
+    };
+  }, [title, description, path, locale, contentLocale, image, noIndex, type]);
+
+  useEffect(() => {
     const existing = document.head.querySelector<HTMLScriptElement>('script[data-ack-structured-data]');
     existing?.remove();
-    if (structuredData) {
+    if (serializedStructuredData) {
       const script = document.createElement('script');
       script.type = 'application/ld+json';
       script.dataset.ackStructuredData = 'true';
-      script.text = JSON.stringify(structuredData).replace(/</g, '\\u003c');
+      script.text = serializedStructuredData;
       document.head.appendChild(script);
     }
 
     return () => {
       document.head.querySelector<HTMLScriptElement>('script[data-ack-structured-data]')?.remove();
     };
-  }, [title, description, path, locale, image, noIndex, type, structuredData]);
+  }, [serializedStructuredData]);
 };

@@ -15,7 +15,7 @@ import {
   type JournalRouteBase,
   type PortfolioProject,
   type SiteSettings,
-} from '../domain/content';
+} from '../domain/contentTypes';
 
 interface ContentValue {
   settings: SiteSettings;

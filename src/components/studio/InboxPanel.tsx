@@ -89,7 +89,7 @@ export const InboxPanel = ({
   return (
     <section className="studio-panel" aria-labelledby="inbox-title">
       <header className="studio-panel__header">
-        <div><p className="studio-kicker">Private correspondence</p><h2 id="inbox-title">Inbox</h2><p>İş, mimarlık ve işbirliği taleplerini takip edin.</p></div>
+        <div><p className="studio-kicker">Private correspondence</p><h1 id="inbox-title">Inbox</h1><p>İş, mimarlık ve işbirliği taleplerini takip edin.</p></div>
         <span className="studio-count-pill">{inquiries.filter(({ inquiry }) => inquiry.status === 'new').length} yeni</span>
       </header>
 

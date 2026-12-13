@@ -47,4 +47,33 @@ describe('SettingsEditor', () => {
     expect(screen.getByRole('status')).toHaveTextContent('canlı dağıtım onayı değildir');
     expect(onSaved).toHaveBeenCalledWith(saved);
   });
+
+  it('marks invalid fields with aria-invalid, aria-describedby, inline errors, and focuses the first invalid field', async () => {
+    const user = userEvent.setup();
+    render(
+      <SettingsEditor
+        initial={siteSettings}
+        source="firestore"
+        onSaved={vi.fn()}
+        onDirtyChange={() => undefined}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Site ayarları' })).toBeInTheDocument();
+
+    const siteNameTr = screen.getByLabelText('Site adı · TR');
+    fireEvent.change(siteNameTr, { target: { value: '' } });
+    await user.click(screen.getAllByRole('button', { name: 'Ayarları kaydet' })[0]!);
+
+    expect(siteNameTr).toHaveAttribute('aria-invalid', 'true');
+    const describedBy = siteNameTr.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    const errorEl = document.getElementById(describedBy!.split(' ')[0]!);
+    expect(errorEl).toBeInTheDocument();
+    expect(errorEl?.textContent).toBeTruthy();
+    expect(document.activeElement).toBe(siteNameTr);
+
+    fireEvent.change(siteNameTr, { target: { value: 'ACKaraca' } });
+    expect(siteNameTr).not.toHaveAttribute('aria-invalid', 'true');
+  });
 });

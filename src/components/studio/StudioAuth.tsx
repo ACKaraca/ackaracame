@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { StudioMain } from './StudioMain';
 
 interface LoginPanelProps {
   error: string | null;
@@ -23,7 +24,7 @@ export const LoginPanel = ({ error, onLogin, onClearError }: LoginPanelProps) =>
   };
 
   return (
-    <main className="studio-auth-shell">
+    <StudioMain className="studio-auth-shell">
       <section className="studio-auth-card" aria-labelledby="studio-login-title">
         <div className="studio-auth-card__intro">
           <p className="studio-kicker">ACK / private</p>
@@ -69,7 +70,7 @@ export const LoginPanel = ({ error, onLogin, onClearError }: LoginPanelProps) =>
 
         <p className="studio-auth-card__note">Yalnız doğrulanmış, admin yetkili ve MFA korumalı hesaplar erişebilir.</p>
       </section>
-    </main>
+    </StudioMain>
   );
 };
 
@@ -97,7 +98,7 @@ export const MfaPanel = ({ label, error, onVerify, onCancel, onClearError }: Mfa
   };
 
   return (
-    <main className="studio-auth-shell">
+    <StudioMain className="studio-auth-shell">
       <section className="studio-auth-card" aria-labelledby="studio-mfa-title">
         <div className="studio-auth-card__intro">
           <p className="studio-kicker">İkinci adım</p>
@@ -135,12 +136,12 @@ export const MfaPanel = ({ label, error, onVerify, onCancel, onClearError }: Mfa
           </div>
         </form>
       </section>
-    </main>
+    </StudioMain>
   );
 };
 
 export const MisconfiguredPanel = () => (
-  <main className="studio-auth-shell">
+  <StudioMain className="studio-auth-shell">
     <section className="studio-auth-card studio-auth-card--warning" aria-labelledby="studio-config-title">
       <div className="studio-auth-card__intro">
         <p className="studio-kicker">Kurulum gerekli</p>
@@ -158,14 +159,15 @@ export const MisconfiguredPanel = () => (
       </div>
       <a className="studio-button studio-button--ghost" href="/">Siteye dön</a>
     </section>
-  </main>
+  </StudioMain>
 );
 
 export const StudioLoading = () => (
-  <main className="studio-auth-shell" aria-busy="true" aria-live="polite">
+  <StudioMain className="studio-auth-shell" aria-busy="true" aria-live="polite">
     <div className="studio-loading-card">
       <span className="studio-spinner" aria-hidden="true" />
+      <h1 className="sr-only">İçerik stüdyosu yükleniyor</h1>
       <p>Güvenli oturum hazırlanıyor…</p>
     </div>
-  </main>
+  </StudioMain>
 );

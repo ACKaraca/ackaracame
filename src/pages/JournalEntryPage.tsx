@@ -5,6 +5,7 @@ import { useAppPreferences, localize } from '../context/AppPreferences';
 import { useContent } from '../context/Content';
 import type { ContentBlock, Media } from '../domain/content';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { uiCopy } from '../lib/uiCopy';
 
 const safeEmbedUrl = (value: string) => {
   try {
@@ -74,7 +75,7 @@ export default function JournalEntryPage({ base = 'lab' }: { base?: 'lab' | 'jou
     <main id="main-content" tabIndex={-1} className="page journal-entry">
       <header className="shell journal-entry__hero">
         <Link href={archiveHref} className="legal-back"><ArrowLeft aria-hidden="true" />{archiveLabel}</Link>
-        <span className="eyebrow">{entry.entryType === 'lab-note' ? 'Lab note' : entry.entryType === 'release-note' ? 'Release note' : 'Journal'} / {entry.publishedAt?.slice(0, 10)}</span>
+        <span className="eyebrow">{uiCopy[locale].journal.entryTypes[entry.entryType]} / {entry.publishedAt?.slice(0, 10)}</span>
         <h1>{localize(entry.title, locale)}</h1>
         <p>{localize(entry.excerpt, locale)}</p>
         <div>{entry.topics.map((topic) => <span key={topic}>{topic}</span>)}</div>

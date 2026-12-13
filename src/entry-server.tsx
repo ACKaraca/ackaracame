@@ -3,10 +3,10 @@ import { renderToString } from 'react-dom/server';
 import { Route, Router, Switch, useLocation, useRouter } from 'wouter';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { SiteHeader } from './components/layout/SiteHeader';
-import { AppPreferencesProvider, localize, type Locale } from './context/AppPreferences';
+import { AppPreferencesProvider, localize, useAppPreferences, type Locale } from './context/AppPreferences';
 import { ContentProvider, useContent } from './context/Content';
 import { allEntries, portfolioProjects, siteSettings } from './data/portfolio';
-import { journalEntryPath, type JournalEntry } from './domain/content';
+import { journalEntryPath, type JournalEntry } from './domain/contentTypes';
 import {
   ENGLISH_PREFIX,
   absoluteLocaleUrl,
@@ -17,6 +17,7 @@ import {
   stripLocalePrefix,
   type LocaleAlternates,
 } from './lib/localeRouting';
+import { uiCopy } from './lib/uiCopy';
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import ClassicHomePage from './pages/ClassicHomePage';
@@ -79,13 +80,19 @@ const StaticRoutes = () => {
   );
 };
 
+const StaticLoadingSurface = () => {
+  const { locale } = useAppPreferences();
+  return <main id="main-content" className="route-loading" tabIndex={-1} aria-busy="true" aria-live="polite"><span aria-hidden="true" /><span className="sr-only">{uiCopy[locale].loading}</span></main>;
+};
+
 const StaticFrame = () => {
   const { settings, projects, journal } = useContent();
+  const { locale } = useAppPreferences();
   // The home corridor draws its own HUD in place of the site chrome.
   const corridor = useLocation()[0] === '/';
   return (
     <>
-      <a className="skip-link" href="#main-content">İçeriğe geç / Skip to content</a>
+      <a className="skip-link" href="#main-content">{uiCopy[locale].skipToContent}</a>
       {corridor ? null : <SiteHeader settings={settings} projects={projects} journal={journal} />}
       <StaticRoutes />
       {corridor ? null : <SiteFooter settings={settings} showJournal={journal.length > 0} />}
@@ -101,7 +108,7 @@ export const render = (path: string) => {
       <Router base={locale === 'en' ? ENGLISH_PREFIX : ''}>
         <AppPreferencesProvider routeLocale={localeNeutral ? undefined : locale} defaultLocale={siteSettings.defaultLocale}>
           <ContentProvider>
-            <Suspense fallback={<div className="route-loading" role="status"><span aria-hidden="true" /><span className="sr-only">Loading</span></div>}>
+            <Suspense fallback={<StaticLoadingSurface />}>
               <StaticFrame />
             </Suspense>
           </ContentProvider>

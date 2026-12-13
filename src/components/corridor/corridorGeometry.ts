@@ -8,13 +8,21 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
 export interface Frame { point: THREE.Vector3; tangent: THREE.Vector3; right: THREE.Vector3; up: THREE.Vector3 }
 
-export const frameAt = (curve: THREE.Curve<THREE.Vector3>, distance: number): Frame => {
+export const createFrame = (): Frame => ({
+  point: new THREE.Vector3(),
+  tangent: new THREE.Vector3(),
+  right: new THREE.Vector3(),
+  up: new THREE.Vector3(),
+});
+
+export const frameAt = (curve: THREE.Curve<THREE.Vector3>, distance: number, out?: Frame): Frame => {
+  const target = out ?? createFrame();
   const u = THREE.MathUtils.clamp(distance / curve.getLength(), 0, 1);
-  const point = curve.getPointAt(u);
-  const tangent = curve.getTangentAt(u).normalize();
-  const right = new THREE.Vector3().crossVectors(tangent, WORLD_UP).normalize();
-  const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
-  return { point, tangent, right, up };
+  curve.getPointAt(u, target.point);
+  curve.getTangentAt(u, target.tangent).normalize();
+  target.right.crossVectors(target.tangent, WORLD_UP).normalize();
+  target.up.crossVectors(target.right, target.tangent).normalize();
+  return target;
 };
 
 /** The main corridor: a gentle S-curve heading down -z. */
@@ -223,7 +231,7 @@ const drawPanel = (canvas: HTMLCanvasElement, art: PanelArt) => {
   });
 };
 
-export const panelTexture = (art: PanelArt) => {
+export const panelTexture = (art: PanelArt, onRedraw?: () => void) => {
   const canvas = document.createElement('canvas');
   canvas.width = art.kind === 'image' ? 512 : 1600;
   canvas.height = Math.round(canvas.width / art.aspect);
@@ -232,10 +240,19 @@ export const panelTexture = (art: PanelArt) => {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   // Web fonts may still be loading on first paint; redraw once they are ready.
-  if (art.kind !== 'image') {
-    void document.fonts?.ready.then(() => {
+  if (art.kind !== 'image' && document.fonts && document.fonts.status !== 'loaded') {
+    let disposed = false;
+    const onDispose = () => {
+      disposed = true;
+      texture.removeEventListener('dispose', onDispose);
+    };
+    texture.addEventListener('dispose', onDispose);
+    void document.fonts.ready.then(() => {
+      texture.removeEventListener('dispose', onDispose);
+      if (disposed) return;
       drawPanel(canvas, art);
       texture.needsUpdate = true;
+      onRedraw?.();
     });
   }
   return texture;

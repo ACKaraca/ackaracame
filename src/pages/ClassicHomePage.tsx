@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { animate, motion, useInView, useMotionValue, useTransform } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowDown, ArrowRight, ArrowUpRight, Command } from 'lucide-react';
 import { Link } from 'wouter';
 import { useAppPreferences, localize } from '../context/AppPreferences';
@@ -88,21 +87,97 @@ const copy = {
   },
 } as const;
 
-const CountUp = ({ value }: { value: number }) => {
+const subscribeNoop = () => () => undefined;
+const canRunCountUp = () => typeof IntersectionObserver !== 'undefined' && typeof requestAnimationFrame !== 'undefined';
+
+/** Evaluates cubic-bezier(0.22, 1, 0.36, 1) for a normalized progress t in [0, 1]. */
+const easeOutQuinticBezier = (x: number): number => {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const x1 = 0.22;
+  const y1 = 1;
+  const x2 = 0.36;
+  const y2 = 1;
+  const sampleX = (t: number) => ((1 - 3 * x2 + 3 * x1) * t + (3 * x2 - 6 * x1)) * t * t + 3 * x1 * t;
+  const sampleXDerivative = (t: number) => (3 * (1 - 3 * x2 + 3 * x1) * t + 2 * (3 * x2 - 6 * x1)) * t + 3 * x1;
+  const sampleY = (t: number) => ((1 - 3 * y2 + 3 * y1) * t + (3 * y2 - 6 * y1)) * t * t + 3 * y1 * t;
+
+  let t = x;
+  for (let i = 0; i < 6; i += 1) {
+    const dx = sampleX(t) - x;
+    const slope = sampleXDerivative(t);
+    if (Math.abs(dx) < 1e-5 || Math.abs(slope) < 1e-6) break;
+    t = Math.min(1, Math.max(0, t - dx / slope));
+  }
+  return sampleY(t);
+};
+
+const COUNT_UP_DURATION_MS = 1500;
+
+export const CountUp = ({ value }: { value: number }) => {
+  const { motionEnabled } = useAppPreferences();
+  const canAnimate = useSyncExternalStore(subscribeNoop, canRunCountUp, () => false);
+  const shouldAnimate = motionEnabled && canAnimate;
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: '0px 0px -10% 0px' });
-  const raw = useMotionValue(0);
-  const rounded = useTransform(raw, (latest) => Math.round(latest).toString());
+  const [state, setState] = useState<{ target: number; current: number; done: boolean }>({
+    target: value,
+    current: 0,
+    done: false,
+  });
 
   useEffect(() => {
-    if (!inView) return undefined;
-    const controls = animate(raw, value, { duration: 1.5, ease: [0.22, 1, 0.36, 1] });
-    return () => controls.stop();
-  }, [inView, raw, value]);
+    const element = ref.current;
+    if (!element || !shouldAnimate) return undefined;
+
+    let frame = 0;
+    let started = false;
+
+    const startAnimation = () => {
+      if (started) return;
+      started = true;
+      const startTime = performance.now();
+
+      const tick = (now: number) => {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / COUNT_UP_DURATION_MS);
+        const eased = easeOutQuinticBezier(progress);
+        const next = progress >= 1 ? value : Math.round(value * eased);
+        setState({ target: value, current: next, done: progress >= 1 });
+        if (progress < 1) {
+          frame = window.requestAnimationFrame(tick);
+        }
+      };
+
+      frame = window.requestAnimationFrame(tick);
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          startAnimation();
+        }
+      },
+      { rootMargin: '0px 0px -10% 0px' },
+    );
+
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [shouldAnimate, value]);
+
+  const displayed = !shouldAnimate
+    ? value
+    : state.target === value
+      ? state.current
+      : 0;
 
   return (
     <strong>
-      <motion.span ref={ref}>{rounded}</motion.span>
+      <span ref={ref}>{displayed}</span>
     </strong>
   );
 };
@@ -148,6 +223,17 @@ export default function ClassicHomePage() {
     { title: t.focus4, body: t.focus4Body },
   ];
 
+  const structuredData = useMemo(() => ({
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: 'Ahmet Cem Karaca',
+    url: locale === 'en' ? `${settings.canonicalUrl.replace(/\/$/, '')}/en` : settings.canonicalUrl,
+    email: `mailto:${settings.contactEmail}`,
+    jobTitle: locale === 'tr' ? 'Mimarlık öğrencisi ve ürün geliştirici' : 'Architecture student and product developer',
+    sameAs: settings.socialLinks.map((link) => link.href),
+    knowsAbout: ['Architecture', 'Product design', 'TypeScript', 'Firebase', 'Artificial intelligence'],
+  }), [locale, settings.canonicalUrl, settings.contactEmail, settings.socialLinks]);
+
   useDocumentMeta({
     title: localize(settings.defaultSeo.title, locale),
     description: localize(settings.defaultSeo.description, locale),
@@ -155,16 +241,7 @@ export default function ClassicHomePage() {
     locale,
     noIndex: true,
     type: 'profile',
-    structuredData: {
-      '@context': 'https://schema.org',
-      '@type': 'Person',
-      name: 'Ahmet Cem Karaca',
-      url: locale === 'en' ? `${settings.canonicalUrl.replace(/\/$/, '')}/en` : settings.canonicalUrl,
-      email: `mailto:${settings.contactEmail}`,
-      jobTitle: locale === 'tr' ? 'Mimarlık öğrencisi ve ürün geliştirici' : 'Architecture student and product developer',
-      sameAs: settings.socialLinks.map((link) => link.href),
-      knowsAbout: ['Architecture', 'Product design', 'TypeScript', 'Firebase', 'Artificial intelligence'],
-    },
+    structuredData,
   });
 
   const openSearch = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));
@@ -182,14 +259,9 @@ export default function ClassicHomePage() {
         />
         <div className="shell home-hero__grid">
           <div className="home-hero__copy">
-            <motion.div
-              className="availability"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-            >
+            <div className="availability availability--enter">
               <i aria-hidden="true" /> {availabilityCopy}
-            </motion.div>
+            </div>
             <p className="home-hero__kicker">{t.kicker}</p>
             <h1>
               {heroLines.map((line, index) => (

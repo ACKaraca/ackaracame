@@ -1,10 +1,9 @@
-import {
-  parseContentBundle,
-  type ContentBundle,
-  type JournalEntry,
-  type PortfolioProject,
-  type SiteSettings,
-} from '../domain/content';
+import type {
+  ContentBundle,
+  JournalEntry,
+  PortfolioProject,
+  SiteSettings,
+} from '../domain/contentTypes';
 import generatedContent from './generated-content.json';
 
 const localized = (tr: string, en: string) => ({ tr, en });
@@ -29,7 +28,7 @@ const projectImage = (
   mimeType: 'image/webp',
 });
 
-const fallbackBundle = {
+const fallbackBundle: ContentBundle = {
   settings: {
     siteName: localized('ACKaraca.me', 'ACKaraca.me'),
     ownerName: localized('Ahmet Cem Karaca', 'Ahmet Cem Karaca'),
@@ -1332,9 +1331,9 @@ const hasGeneratedSnapshot = generatedSnapshot !== null
   && 'projects' in generatedSnapshot
   && 'journal' in generatedSnapshot;
 
-export const fallbackContentBundle: ContentBundle = parseContentBundle(fallbackBundle);
+export const fallbackContentBundle: ContentBundle = fallbackBundle;
 const bundle: ContentBundle = hasGeneratedSnapshot
-  ? parseContentBundle(generatedSnapshot)
+  ? (generatedSnapshot as ContentBundle)
   : fallbackContentBundle;
 
 export const portfolioProjects: PortfolioProject[] = bundle.projects;

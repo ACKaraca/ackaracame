@@ -222,6 +222,28 @@ export const validateStudioMediaContext = ({
   return null;
 };
 
+export const extractValidationErrors = (error: unknown): Record<string, string> => {
+  if (
+    error &&
+    typeof error === 'object' &&
+    'issues' in error &&
+    Array.isArray((error as { issues?: unknown[] }).issues)
+  ) {
+    const issues = (error as {
+      issues: Array<{ path?: PropertyKey[]; message?: string }>;
+    }).issues;
+    const mapped: Record<string, string> = {};
+    for (const issue of issues) {
+      const path = issue.path?.map(String).join('.') || 'form';
+      if (!mapped[path]) {
+        mapped[path] = issue.message || 'Invalid value';
+      }
+    }
+    return mapped;
+  }
+  return {};
+};
+
 export const readableError = (error: unknown) => {
   if (
     error &&

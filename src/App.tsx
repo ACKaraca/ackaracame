@@ -1,5 +1,4 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, type ErrorInfo, type PropsWithChildren, type ReactNode } from 'react';
-import { MotionConfig } from 'framer-motion';
 import { Redirect, Route, Router, Switch, useLocation, useRouter } from 'wouter';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { SiteHeader } from './components/layout/SiteHeader';
@@ -8,6 +7,7 @@ import { ContentProvider, useContent } from './context/Content';
 import { siteSettings } from './data/portfolio';
 import { CORRIDOR_PAGES, useViewMode, type CorridorPage } from './lib/viewMode';
 import { ENGLISH_PREFIX, isLocaleNeutralPublicPath, localeFromPath, localePath, stripLocalePrefix } from './lib/localeRouting';
+import { resolveDocumentLocale, uiCopy } from './lib/uiCopy';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const ClassicHomePage = lazy(() => import('./pages/ClassicHomePage'));
@@ -32,7 +32,10 @@ const isCorridorPage = (path: string): path is `/${CorridorPage}` => (CORRIDOR_P
 const ViewRoute = ({ page, children }: PropsWithChildren<{ page: CorridorPage }>) =>
   useViewMode() === 'corridor' ? <HomePage page={page} /> : children;
 
-const LoadingSurface = () => <main id="main-content" className="route-loading" tabIndex={-1} aria-busy="true" aria-live="polite"><span aria-hidden="true" /><span className="sr-only">Loading</span></main>;
+export const LoadingSurface = () => {
+  const { locale } = useAppPreferences();
+  return <main id="main-content" className="route-loading" tabIndex={-1} aria-busy="true" aria-live="polite"><span aria-hidden="true" /><span className="sr-only">{uiCopy[locale].loading}</span></main>;
+};
 
 export const decodeHashTargetId = (hash: string): string | null => {
   if (!hash.startsWith('#') || hash.length < 2) return null;
@@ -43,7 +46,7 @@ export const decodeHashTargetId = (hash: string): string | null => {
   }
 };
 
-class AppErrorBoundary extends Component<PropsWithChildren, { failed: boolean }> {
+export class AppErrorBoundary extends Component<PropsWithChildren, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -56,12 +59,13 @@ class AppErrorBoundary extends Component<PropsWithChildren, { failed: boolean }>
 
   render(): ReactNode {
     if (this.state.failed) {
+      const recovery = uiCopy[resolveDocumentLocale()].errorBoundary;
       return (
-        <main className="fatal-error shell">
-          <span className="eyebrow">Render recovery</span>
-          <h1>Bu yüzey yüklenemedi.</h1>
-          <p>Sayfayı güvenli biçimde yeniden yükleyerek devam edebilirsiniz.</p>
-          <button type="button" className="button button--primary" onClick={() => window.location.reload()}>Yeniden yükle</button>
+        <main id="main-content" tabIndex={-1} className="fatal-error shell">
+          <span className="eyebrow">{recovery.eyebrow}</span>
+          <h1>{recovery.heading}</h1>
+          <p>{recovery.body}</p>
+          <button type="button" className="button button--primary" onClick={() => window.location.reload()}>{recovery.reload}</button>
         </main>
       );
     }
@@ -69,15 +73,14 @@ class AppErrorBoundary extends Component<PropsWithChildren, { failed: boolean }>
   }
 }
 
-const ScrollManager = () => {
+export const ScrollManager = () => {
   const [location] = useLocation();
-  const initialRender = useRef(true);
+  const previousLocationRef = useRef(location);
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (initialRender.current) {
-      initialRender.current = false;
-      return;
-    }
+    if (previousLocationRef.current === location) return;
+    previousLocationRef.current = location;
+
     const hash = window.location.hash;
     const hashTargetId = decodeHashTargetId(hash);
     if (!hashTargetId) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -89,8 +92,17 @@ const ScrollManager = () => {
         : document.querySelector<HTMLElement>('#main-content');
       if (!target || target === lastTarget) return;
       lastTarget = target;
-      if (hashTargetId) target.scrollIntoView();
-      else (target as HTMLElement).focus({ preventScroll: true });
+      if (hashTargetId) {
+        target.scrollIntoView();
+        if (target instanceof HTMLElement) {
+          if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) {
+            target.tabIndex = -1;
+          }
+          target.focus({ preventScroll: true });
+        }
+      } else {
+        (target as HTMLElement).focus({ preventScroll: true });
+      }
     };
     const frame = window.requestAnimationFrame(syncRouteTarget);
     // Lazy routes can replace the Suspense surface after the pathname effect
@@ -162,13 +174,14 @@ const PublicRoutes = () => {
 
 const PublicFrame = () => {
   const { settings, projects, journal } = useContent();
+  const { locale } = useAppPreferences();
   // The home corridor draws its own HUD in place of the site chrome.
   const [location] = useLocation();
   const viewMode = useViewMode();
   const corridor = location === '/' || (viewMode === 'corridor' && isCorridorPage(location));
   return (
     <>
-      <a className="skip-link" href="#main-content">İçeriğe geç / Skip to content</a>
+      <a className="skip-link" href="#main-content">{uiCopy[locale].skipToContent}</a>
       {corridor ? null : <SiteHeader settings={settings} projects={projects} journal={journal} />}
       <PublicRoutes />
       {corridor ? null : <SiteFooter settings={settings} showJournal={journal.length > 0} />}
@@ -179,10 +192,9 @@ const PublicFrame = () => {
 const RoutedApp = () => {
   const [location] = useLocation();
   const { base } = useRouter();
-  const { motionEnabled } = useAppPreferences();
   const studioRoute = base !== ENGLISH_PREFIX && (location === '/studio' || location.startsWith('/studio/') || location === '/admin');
   return (
-    <MotionConfig reducedMotion={motionEnabled ? 'user' : 'always'}>
+    <>
       <ScrollManager />
       <AppErrorBoundary>
         <Suspense fallback={<LoadingSurface />}>
@@ -196,7 +208,7 @@ const RoutedApp = () => {
           ) : <PublicFrame />}
         </Suspense>
       </AppErrorBoundary>
-    </MotionConfig>
+    </>
   );
 };
 

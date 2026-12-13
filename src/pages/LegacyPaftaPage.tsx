@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ExternalLink, Maximize2, Minus, Plus } from 'lucide-react';
 import { Link, useRoute } from 'wouter';
 import { z } from 'zod';
@@ -111,6 +111,8 @@ const copy = {
     zoomOut: 'Görseli küçült',
     zoomIn: 'Görseli büyüt',
     resetZoom: 'Görseli alana sığdır',
+    zoomControls: 'Yakınlaştırma kontrolleri',
+    viewport: 'Pafta görseli alanı',
     image: 'Pafta görseli',
   },
   en: {
@@ -140,6 +142,8 @@ const copy = {
     zoomOut: 'Zoom out',
     zoomIn: 'Zoom in',
     resetZoom: 'Fit image to viewport',
+    zoomControls: 'Zoom controls',
+    viewport: 'Presentation board viewport',
     image: 'Presentation board image',
   },
 } as const;
@@ -159,11 +163,14 @@ const StateSurface = ({
   onRetry?: () => void;
   backHref: string;
 }) => (
-  <section className="legacy-pafta-state shell" role={onRetry ? 'alert' : 'status'}>
+  <section className="legacy-pafta-state shell">
     <span className="eyebrow">{eyebrow}</span>
     <h1>{title}</h1>
-    <p>{body}</p>
-    <div>
+    <div className="legacy-pafta-state__message" role={onRetry ? 'alert' : 'status'}>
+      <span className="sr-only">{`${title} `}</span>
+      <p>{body}</p>
+    </div>
+    <div className="legacy-pafta-state__actions">
       <Link href={backHref} className="button button--ghost"><ArrowLeft aria-hidden="true" />ACKaraca</Link>
       {retryLabel && onRetry ? <button type="button" className="button button--primary" onClick={onRetry}>{retryLabel}</button> : null}
     </div>
@@ -192,6 +199,64 @@ const LegacyPaftaRoute = ({ code, locale }: { code: string; locale: Locale }) =>
   ));
   const [selectedImage, setSelectedImage] = useState(0);
   const [zoom, setZoom] = useState(1);
+  const [baseSize, setBaseSize] = useState<{ width: number; height: number } | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+
+  const resetViewportScroll = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    viewport.scrollTop = 0;
+    viewport.scrollLeft = 0;
+  }, []);
+
+  const updateBaseSize = useCallback(() => {
+    const viewport = viewportRef.current;
+    const image = imageRef.current;
+    if (!viewport || !image || !image.naturalWidth || !image.naturalHeight) return;
+
+    const styles = typeof window !== 'undefined' ? window.getComputedStyle(viewport) : null;
+    const paddingX = styles
+      ? (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0)
+      : 0;
+    const paddingY = styles
+      ? (parseFloat(styles.paddingTop) || 0) + (parseFloat(styles.paddingBottom) || 0)
+      : 0;
+
+    const availableWidth = Math.max(0, (viewport.offsetWidth || viewport.clientWidth) - paddingX);
+    const availableHeight = Math.max(0, (viewport.offsetHeight || viewport.clientHeight) - paddingY);
+    if (!availableWidth || !availableHeight) return;
+
+    const fitScale = Math.min(1, availableWidth / image.naturalWidth, availableHeight / image.naturalHeight);
+    const nextWidth = Math.max(1, Math.round(image.naturalWidth * fitScale));
+    const nextHeight = Math.max(1, Math.round(image.naturalHeight * fitScale));
+
+    setBaseSize((prev) => (
+      prev && prev.width === nextWidth && prev.height === nextHeight
+        ? prev
+        : { width: nextWidth, height: nextHeight }
+    ));
+  }, []);
+
+  useEffect(() => {
+    if (state.status !== 'ready') return undefined;
+    const viewport = viewportRef.current;
+    if (!viewport) return undefined;
+
+    const handleResize = () => updateBaseSize();
+    window.addEventListener('resize', handleResize);
+
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(handleResize);
+      observer.observe(viewport);
+    }
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      observer?.disconnect();
+    };
+  }, [state.status, selectedImage, updateBaseSize]);
 
   useEffect(() => {
     if (!validCode) return undefined;
@@ -239,6 +304,7 @@ const LegacyPaftaRoute = ({ code, locale }: { code: string; locale: Locale }) =>
   if (state.status === 'loading') {
     return (
       <main id="main-content" tabIndex={-1} className="page legacy-pafta-page" aria-busy="true">
+        <h1 className="sr-only">{labels.boards}</h1>
         <section className="legacy-pafta-loading shell" role="status" aria-live="polite">
           <span aria-hidden="true" />
           <p>{labels.loading}</p>
@@ -264,6 +330,7 @@ const LegacyPaftaRoute = ({ code, locale }: { code: string; locale: Locale }) =>
             setState({ status: 'loading' });
             setSelectedImage(0);
             setZoom(1);
+            setBaseSize(null);
             setRetryKey((value) => value + 1);
           }}
         />
@@ -274,6 +341,28 @@ const LegacyPaftaRoute = ({ code, locale }: { code: string; locale: Locale }) =>
   const readyPafta = state.pafta;
   const activeImage = readyPafta.images[selectedImage];
   const context = [readyPafta.semester, readyPafta.year].filter(Boolean).join(' / ');
+  const scaledImageStyle = baseSize
+    ? {
+        width: `${Math.round(baseSize.width * zoom)}px`,
+        height: `${Math.round(baseSize.height * zoom)}px`,
+        maxWidth: 'none',
+        maxHeight: 'none',
+      }
+    : undefined;
+
+  const selectBoard = (index: number) => {
+    if (index !== selectedImage) {
+      setBaseSize(null);
+    }
+    setSelectedImage(index);
+    setZoom(1);
+    resetViewportScroll();
+  };
+
+  const resetZoom = () => {
+    setZoom(1);
+    resetViewportScroll();
+  };
 
   return (
     <main id="main-content" tabIndex={-1} className="page legacy-pafta-page">
@@ -306,11 +395,11 @@ const LegacyPaftaRoute = ({ code, locale }: { code: string; locale: Locale }) =>
                   <button
                     type="button"
                     key={`${index}-${image}`}
-                    aria-label={`${labels.image} ${index + 1}`}
                     aria-current={selectedImage === index ? 'true' : undefined}
-                    onClick={() => { setSelectedImage(index); setZoom(1); }}
+                    onClick={() => selectBoard(index)}
                   >
                     <span>{String(index + 1).padStart(2, '0')}</span>
+                    <span className="sr-only">{` — ${labels.image}`}</span>
                     <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" />
                   </button>
                 ))}
@@ -318,22 +407,29 @@ const LegacyPaftaRoute = ({ code, locale }: { code: string; locale: Locale }) =>
             ) : null}
 
             <figure className="legacy-pafta-canvas">
-              <div>
+              <div
+                ref={viewportRef}
+                tabIndex={0}
+                role="region"
+                aria-label={labels.viewport}
+              >
                 <img
+                  ref={imageRef}
                   src={activeImage}
                   alt={`${readyPafta.title} — ${labels.image} ${selectedImage + 1}`}
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  style={{ transform: `scale(${zoom})` }}
+                  onLoad={updateBaseSize}
+                  style={scaledImageStyle}
                 />
               </div>
               <figcaption>
                 <span>{String(selectedImage + 1).padStart(2, '0')} / {String(readyPafta.images.length).padStart(2, '0')}</span>
-                <div className="legacy-pafta-controls" aria-label={labels.image}>
+                <div className="legacy-pafta-controls" role="group" aria-label={labels.zoomControls}>
                   <button type="button" aria-label={labels.zoomOut} disabled={zoom <= 0.75} onClick={() => setZoom((value) => Math.max(0.75, value - 0.25))}><Minus aria-hidden="true" /></button>
                   <output aria-live="polite">{Math.round(zoom * 100)}%</output>
                   <button type="button" aria-label={labels.zoomIn} disabled={zoom >= 2.5} onClick={() => setZoom((value) => Math.min(2.5, value + 0.25))}><Plus aria-hidden="true" /></button>
-                  <button type="button" aria-label={labels.resetZoom} onClick={() => setZoom(1)}><Maximize2 aria-hidden="true" /></button>
+                  <button type="button" aria-label={labels.resetZoom} onClick={resetZoom}><Maximize2 aria-hidden="true" /></button>
                 </div>
                 <a href={activeImage} target="_blank" rel="noreferrer" referrerPolicy="no-referrer">{labels.openImage}<ExternalLink aria-hidden="true" /></a>
               </figcaption>

@@ -1,0 +1,102 @@
+/* ============================================================
+   ACKARACA — Semantic contrast tokens (WCAG 2.2 AA)
+   Surface-paired text, interactive control border (3.0:1),
+   inverse surface, and focus indicator tokens.
+   ============================================================ */
+
+:root {
+  /* Public light surface-paired text & signal tokens (>= 4.5:1) */
+  --ink-faint: #575d6d;
+  --signal: #096c55;
+  --signal-ink: #096c55;
+  --danger: #b3402a;
+
+  /* Public light interactive control borders & focus (>= 3.0:1) */
+  --line-control: rgba(14, 17, 25, 0.52);
+  --focus-ring: var(--signal);
+
+  /* Public light inverse surface (dark footer / code panels on #0e1119) */
+  --inverse-ink-muted: rgba(244, 243, 238, 0.74);
+  --inverse-accent-hover: #93a7ff;
+  --inverse-focus-ring: #45d0bf;
+  --inverse-line-control: rgba(244, 243, 238, 0.44);
+}
+
+html[data-theme='dark'] {
+  /* Public dark surface-paired text & signal tokens (>= 4.5:1) */
+  --ink-faint: #8990a3;
+  --signal: #45d0bf;
+  --signal-ink: #45d0bf;
+  --danger: #f07b67;
+
+  /* Public dark interactive control borders & focus (>= 3.0:1) */
+  --line-control: rgba(237, 239, 245, 0.46);
+  --focus-ring: var(--signal);
+
+  /* Public dark inverse surface (light footer / code panels on #edeff5) */
+  --inverse-ink-muted: rgba(14, 17, 25, 0.72);
+  --inverse-accent-hover: #1d2cc4;
+  --inverse-focus-ring: #096c55;
+  --inverse-line-control: rgba(14, 17, 25, 0.52);
+}
+
+/* Studio-scoped contrast tokens (never leak into public :root) */
+.studio-root {
+  --studio-muted: #5c574d;
+  --studio-line-control: rgba(45, 40, 31, 0.56);
+  --studio-danger-ink: #fffaf5;
+  --studio-focus-ring: #8b3f30;
+}
+
+[data-theme="dark"] .studio-root {
+  --studio-muted: #aaa296;
+  --studio-line-control: rgba(240, 234, 223, 0.48);
+  --studio-danger-ink: #17120f;
+  --studio-focus-ring: #cf7058;
+}
+
+/* Corridor-scoped contrast tokens (never leak into public :root) */
+.corridor {
+  --corridor-line-control: rgba(246, 245, 242, 0.42);
+  --corridor-pill-muted: rgba(11, 11, 11, 0.68);
+  --corridor-focus-ring: var(--corridor-ink);
+}
+
+:root[data-theme='light'] .corridor {
+  --corridor-line-control: rgba(11, 11, 11, 0.5);
+  --corridor-pill-muted: rgba(11, 11, 11, 0.68);
+  --corridor-focus-ring: var(--corridor-ink);
+}
+
+/* Ensure Windows Forced Colors never hides focus indicators or control borders */
+@media (forced-colors: active) {
+  :focus-visible,
+  .site-footer :focus-visible,
+  .studio-root :focus-visible,
+  .corridor :focus-visible,
+  .form-grid input:focus,
+  .form-grid select:focus,
+  .form-grid textarea:focus,
+  .studio-field input:focus,
+  .studio-field textarea:focus,
+  .studio-field select:focus {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+  }
+
+  .button--ghost,
+  .icon-button,
+  .form-grid input,
+  .form-grid select,
+  .form-grid textarea,
+  .consent-check input,
+  .site-footer__bottom button,
+  .studio-button--ghost,
+  .studio-button--quiet,
+  .studio-field input,
+  .studio-field textarea,
+  .studio-field select,
+  .corridor-chip {
+    border-color: ButtonBorder;
+  }
+}
