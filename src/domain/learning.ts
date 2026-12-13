@@ -43,7 +43,7 @@ export const unitSchema = z.object({
     ipa: z.string().trim().max(80).default(''),
     tr: line(160),
     example: z.string().trim().max(300).default(''),
-  }).strict()).max(80).default([]),
+  }).strict()).max(100).default([]),
   exercises: z.array(z.object({ code: line(20), prompt: line(4000), answer: line(8000) }).strict()).max(40).default([]),
   audio: z.array(z.object({
     code: line(20),

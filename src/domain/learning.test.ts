@@ -35,6 +35,9 @@ describe('unit files', () => {
     expect(issues({ audio: [track, track] })).toEqual(['audio']);
     expect(issues({ dictation: [{ text: 'a' }] })).toEqual(['']);
     expect(issues({ level: 'A1' })).toEqual(['']);
+    const word = { de: 'Wort', tr: 'kelime' };
+    expect(issues({ words: Array(100).fill(word) })).toEqual([]);
+    expect(issues({ words: Array(101).fill(word) })).toEqual(['words']);
   });
 
   it('turns words into cards that show Turkish first and the article with the noun', () => {
