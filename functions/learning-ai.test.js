@@ -89,7 +89,8 @@ const geminiFetch = (content, calls = [], status = 200) => async (url, init) => 
   return {
     ok: status === 200,
     status,
-    json: async () => ({ steps: [{ type: 'thought' }, { type: 'model_output', content }] })
+    json: async () => ({ steps: [{ type: 'thought' }, { type: 'model_output', content }] }),
+    text: async () => ''
   };
 };
 
@@ -112,14 +113,40 @@ test('speech feedback sends the recording to Gemini and returns notes without sc
   assert.deepEqual(Object.keys(body.response_format.schema.properties), ['transcript', 'notes', 'improved']);
 });
 
-test('speech synthesis returns the WAV from the audio block', async () => {
+test('speech synthesis streams the request and joins the PCM chunks into one WAV', async () => {
   const calls = [];
+  const parts = [Buffer.from([1, 0, 2, 0, 3]), Buffer.from([0, 4, 0])];
+  const delta = (data) => `event: step.delta\ndata: ${JSON.stringify({
+    index: 0,
+    delta: { mime_type: 'audio/l16', data: data.toString('base64'), channels: 1, sample_rate: 24000, type: 'audio' },
+    event_type: 'step.delta'
+  })}\n`;
+  const stream = [
+    'event: step.start\ndata: {"index":0,"step":{"type":"model_output"},"event_type":"step.start"}\n',
+    ...parts.map(delta),
+    'event: step.delta\ndata: {"index":0,"delta":{"type":"text","text":"x"},"event_type":"step.delta"}\n',
+    'data: not json\n',
+    'event: step.stop\ndata: {"index":0,"event_type":"step.stop"}\n'
+  ].join('\n');
   const result = await synthesizeSpeech({
     text: 'der Tisch',
     apiKey: 'key',
-    fetchImpl: geminiFetch([{ type: 'audio', data: 'UklGRgAA', mime_type: 'audio/wav' }], calls)
+    fetchImpl: async (url, init) => {
+      calls.push({ url, body: JSON.parse(init.body) });
+      return { ok: true, status: 200, text: async () => stream };
+    }
   });
-  assert.deepEqual(result, { audioBase64: 'UklGRgAA', mimeType: 'audio/wav' });
+
+  const wav = Buffer.from(result.audioBase64, 'base64');
+  assert.equal(result.mimeType, 'audio/wav');
+  assert.equal(wav.toString('ascii', 0, 4) + wav.toString('ascii', 8, 16) + wav.toString('ascii', 36, 40), 'RIFFWAVEfmt data');
+  assert.deepEqual([wav.readUInt16LE(22), wav.readUInt32LE(24), wav.readUInt16LE(34)], [1, 24000, 16]);
+  // A sample split across two chunks is kept whole.
+  assert.deepEqual([...wav.subarray(44)], [1, 0, 2, 0, 3, 0, 4, 0]);
+  assert.equal(wav.readUInt32LE(40), 8);
+  assert.equal(wav.readUInt32LE(4), wav.length - 8);
+  assert.equal(calls[0].body.stream, true);
+  assert.equal(calls[0].body.store, false);
   assert.equal(calls[0].body.model, LEARNING_MODELS.speech);
   assert.equal(calls[0].body.input[0].content[0].text, 'der Tisch');
   assert.deepEqual(calls[0].body.response_format, { type: 'audio' });

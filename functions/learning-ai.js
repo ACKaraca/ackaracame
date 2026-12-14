@@ -133,7 +133,7 @@ export const checkPhotos = async ({
   };
 };
 
-const callGemini = async ({ apiKey, body, headers = {}, fetchImpl }) => {
+const postGemini = async ({ apiKey, body, headers = {}, fetchImpl }) => {
   if (!apiKey) throw new AiProviderError('failed-precondition', 'GEMINI_API_KEY is not configured.');
   const response = await fetchImpl(GEMINI_INTERACTIONS_URL, {
     method: 'POST',
@@ -141,13 +141,17 @@ const callGemini = async ({ apiKey, body, headers = {}, fetchImpl }) => {
     // Recordings and texts are not kept on Google's side after the call.
     body: JSON.stringify({ ...body, store: false })
   });
-  const payload = await response.json().catch(() => null);
   if (!response.ok) {
     throw new AiProviderError(
       response.status === 429 ? 'resource-exhausted' : 'unavailable',
       `Gemini request failed (${response.status}).`
     );
   }
+  return response;
+};
+
+const callGemini = async (request) => {
+  const payload = await (await postGemini(request)).json().catch(() => null);
   const blocks = (payload?.steps ?? [])
     .filter((step) => step.type === 'model_output')
     .flatMap((step) => step.content ?? []);
@@ -194,12 +198,37 @@ export const speechFeedback = async ({ input, apiKey, fetchImpl = fetch }) => {
   };
 };
 
-/** Returns a 24 kHz mono WAV as base64. */
+/** Puts a WAV header in front of headerless 16-bit PCM. */
+const wavFromPcm = (pcm, sampleRate, channels) => {
+  const frame = channels * 2;
+  const data = pcm.subarray(0, pcm.length - (pcm.length % frame));
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write('WAVEfmt ', 8, 'ascii');
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * frame, 28);
+  header.writeUInt16LE(frame, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]);
+};
+
+/**
+ * Returns a mono WAV as base64. The request is streamed because the provider finishes a
+ * streamed synthesis in roughly half the time of the unary call; the chunks (raw PCM) are
+ * collected here and returned whole, so callers are unchanged.
+ */
 export const synthesizeSpeech = async ({ text, apiKey, fetchImpl = fetch }) => {
-  const blocks = await callGemini({
+  const response = await postGemini({
     apiKey,
     fetchImpl,
     body: {
+      stream: true,
       model: LEARNING_MODELS.speech,
       input: [{
         type: 'user_input',
@@ -213,7 +242,24 @@ export const synthesizeSpeech = async ({ text, apiKey, fetchImpl = fetch }) => {
       generation_config: { speech_config: [{ voice: 'Kore' }] }
     }
   });
-  const audio = blocks.filter((block) => block.type === 'audio').at(-1);
-  if (!audio?.data) throw new AiProviderError('unavailable', 'Gemini returned no audio.');
-  return { audioBase64: audio.data, mimeType: 'audio/wav' };
+  const chunks = [];
+  let sampleRate = 24000;
+  let channels = 1;
+  for (const line of (await response.text()).split('\n')) {
+    if (!line.startsWith('data:')) continue;
+    let event;
+    try {
+      event = JSON.parse(line.slice(5));
+    } catch {
+      continue;
+    }
+    const delta = event?.delta;
+    if (event?.event_type !== 'step.delta' || delta?.type !== 'audio' || typeof delta.data !== 'string') continue;
+    chunks.push(Buffer.from(delta.data, 'base64'));
+    if (Number.isInteger(delta.sample_rate) && delta.sample_rate > 0) sampleRate = delta.sample_rate;
+    if (delta.channels === 1 || delta.channels === 2) channels = delta.channels;
+  }
+  const pcm = Buffer.concat(chunks);
+  if (pcm.length < channels * 2) throw new AiProviderError('unavailable', 'Gemini returned no audio.');
+  return { audioBase64: wavFromPcm(pcm, sampleRate, channels).toString('base64'), mimeType: 'audio/wav' };
 };
