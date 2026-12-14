@@ -120,10 +120,10 @@ firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosti
 
 Son adım, canlı ana sayfanın o derlemedeki `dist/index.html` ile aynı olduğunu
 SHA-256 ile doğrular. Yayınlar tek sırada çalışır; çalışan bir yayın iptal
-edilmez. Yalnızca belge değişen push'lar (`docs/`, `README.md`, `CLAUDE.md`,
-`DESIGN.md`, `functions/README.md`) yayın başlatmaz. İnceleme adımı olmadığı için
-göndermeden önce değişikliğinizle ilgili kontrolleri yerelde çalıştırın ve
-çalışmayı izleyin (`gh run watch`).
+edilmez. Yalnızca belge değişen push'lar (`docs/` altındaki `.md` dosyaları,
+`README.md`, `CLAUDE.md`, `DESIGN.md`, `functions/README.md`) yayın başlatmaz.
+İnceleme adımı olmadığı için göndermeden önce değişikliğinizle ilgili kontrolleri
+yerelde çalıştırın ve çalışmayı izleyin (`gh run watch`).
 
 Eski bir çalışmayı yeniden çalıştırmak eski commit'i yayınlamaz: commit artık
 `master`'ın ucu değilse yeniden çalıştırma yayından önce durur. Eski bir sürüme

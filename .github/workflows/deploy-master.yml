@@ -3,9 +3,10 @@ name: Deploy master
 on:
   push:
     branches: [master]
-    # Documentation never reaches the site or the backend.
+    # Documentation never reaches the site or the backend. Only Markdown under docs/:
+    # the example unit JSON there is imported by the app and its tests.
     paths-ignore:
-      - 'docs/**'
+      - 'docs/**/*.md'
       - 'README.md'
       - 'CLAUDE.md'
       - 'DESIGN.md'
