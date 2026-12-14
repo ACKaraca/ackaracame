@@ -125,11 +125,24 @@ edilmez. Yalnızca belge değişen push'lar (`docs/`, `README.md`, `CLAUDE.md`,
 göndermeden önce değişikliğinizle ilgili kontrolleri yerelde çalıştırın ve
 çalışmayı izleyin (`gh run watch`).
 
+Eski bir çalışmayı yeniden çalıştırmak eski commit'i yayınlamaz: commit artık
+`master`'ın ucu değilse yeniden çalıştırma yayından önce durur. Eski bir sürüme
+dönmek için `git revert` ile yeni bir commit gönderin.
+
+`master` iki ruleset ile korunur: force-push ve dal silme herkese kapalıdır;
+dala yalnızca depo yöneticileri yazabilir (doğrudan push ya da PR birleştirme).
+Depoya kurulu GitHub App'ler ve yönetici olmayan hesaplar `master`'a yazamaz,
+PR açar. Yönetici olarak PR birleştirirken GitHub kuralı aşma onayı ister
+(`gh pr merge --admin`).
+
 ### Kimlik ve yetkiler
 
 Workflow uzun ömürlü anahtar kullanmaz. GitHub OIDC belirteci Workload Identity
 Federation ile bir yayın servis hesabına çevrilir; sağlayıcı yalnızca bu deponun
-`refs/heads/master` dalından gelen belirteçleri kabul eder. Servis hesabının
+`refs/heads/master` dalında, `production` ortamını kullanan ve `deploy-master.yml`
+ya da `production-deploy.yml` dosyasından başlayan işlerin belirteçlerini kabul
+eder. Yayın kimliği isteyen yeni bir iş akışı eklerseniz sağlayıcının koşuluna
+dosya adını da ekleyin. Servis hesabının
 rolleri `firebase deploy` komutunun gerektirdikleriyle sınırlıdır:
 
 | Rol | Kapsam | Neden |

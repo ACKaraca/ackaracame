@@ -40,6 +40,16 @@ jobs:
       cancel-in-progress: false
 
     steps:
+      # A re-run releases the commit of its first attempt, which would put an older release back.
+      - name: Refuse to re-run a release whose commit is no longer master
+        if: github.run_attempt > 1
+        run: |
+          head="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/master | cut -f1)"
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "This run's commit is not the current master. Push a new commit instead of re-running." >&2
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
