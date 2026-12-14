@@ -145,6 +145,7 @@ rolleri `firebase deploy` komutunun gerektirdikleriyle sınırlıdır:
 | Özel rol (`firebaseauth.configs.get`, `firebaseauth.configs.update`) | proje | Giriş öncesi çalışan (blocking) fonksiyonları Authentication'a kaydetmek; kullanıcı verisine erişmez |
 | `roles/iam.serviceAccountUser` | Functions çalışma hesabı | Fonksiyonları, zamanlayıcıyı ve tetikleyicileri bu hesapla çalışacak biçimde yayınlamak |
 | `roles/iam.serviceAccountUser` | App Engine varsayılan hesabı | Firebase CLI'nin her Functions yayınından önce yaptığı zorunlu ön denetim |
+| `roles/iam.serviceAccountUser` | Compute Engine varsayılan hesabı | Fonksiyonları derleyen Cloud Build bu hesapla çalışır; Cloud Functions her güncellemede bunu ister |
 | `roles/storage.bucketViewer` | varsayılan bucket | Storage tetikleyicisi için bucket'ın bölgesini okumak |
 
 Yayın hesabı yeni bir secret'a erişim veremez. Bir fonksiyona yeni secret
