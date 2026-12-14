@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildEnabledTotpConfig, hasExpectedTotpConfig } from './auth-config.js';
+import {
+  buildEnabledTotpConfig,
+  hasExpectedTotpConfig,
+  isOwnerSessionFresh,
+  OWNER_SESSION_MAX_AGE_S
+} from './auth-config.js';
 
 test('TOTP project config enables global MFA and the provider', () => {
   const config = buildEnabledTotpConfig(undefined);
@@ -50,4 +55,14 @@ test('TOTP verification fails when global or provider state drifts', () => {
       totpProviderConfig: { adjacentIntervals: 1 }
     }]
   }), false);
+});
+
+test('an owner session older than the remembered-device limit is not fresh', () => {
+  const nowMs = 1_800_000_000_000;
+  const now = nowMs / 1000;
+  assert.equal(isOwnerSessionFresh(now - 60, nowMs), true);
+  assert.equal(isOwnerSessionFresh(now - OWNER_SESSION_MAX_AGE_S, nowMs), true);
+  assert.equal(isOwnerSessionFresh(now - OWNER_SESSION_MAX_AGE_S - 1, nowMs), false);
+  assert.equal(isOwnerSessionFresh(undefined, nowMs), false);
+  assert.equal(isOwnerSessionFresh(String(now), nowMs), false);
 });

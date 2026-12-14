@@ -74,6 +74,7 @@ import {
 import { projectPublicLearning, validatePhotoCheck, validateSpeech } from './learning-validation.js';
 import { AiProviderError, checkPhotos, speechFeedback, synthesizeSpeech } from './learning-ai.js';
 import { getRequestIp } from './request-ip.js';
+import { isOwnerSessionFresh } from './auth-config.js';
 
 initializeApp();
 
@@ -159,6 +160,7 @@ const assertVerifiedAdmin = async (request) => {
     || token?.admin !== true
     || token?.email_verified !== true
     || token?.firebase?.sign_in_second_factor !== 'totp'
+    || !isOwnerSessionFresh(token?.auth_time)
     || !isAllowedAdminAccountEmail(configuredAdminEmail.value(), candidateEmail)
   ) {
     throw denied();

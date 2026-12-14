@@ -37,7 +37,9 @@ test('every admin callable awaits the owner-policy-backed admin check', () => {
   assert.equal((source.match(/await assertVerifiedAdmin\(request\)/gu) || []).length, calls.length);
   const start = source.indexOf('const assertVerifiedAdmin = async');
   assert(start >= 0);
-  assert.match(source.slice(start, source.indexOf('\n};', start)), /db\.doc\(OWNER_POLICY_PATH\)\.get\(\)/u);
+  const check = source.slice(start, source.indexOf('\n};', start));
+  assert.match(check, /db\.doc\(OWNER_POLICY_PATH\)\.get\(\)/u);
+  assert.match(check, /!isOwnerSessionFresh\(token\?\.auth_time\)/u);
 });
 
 test('every function runs as the dedicated least-privilege service account', () => {

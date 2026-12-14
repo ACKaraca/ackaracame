@@ -34,3 +34,11 @@ export const hasExpectedTotpConfig = (config) => {
     && totpProviders[0].state === 'ENABLED'
     && totpProviders[0].totpProviderConfig.adjacentIntervals === 1;
 };
+
+// The longest owner session the site offers (MAX_SESSION_MS in src/lib/firebase/remember.ts).
+// The browser signs out at that age; the server must not keep honouring the refresh token after it.
+export const OWNER_SESSION_MAX_AGE_S = 7 * 24 * 60 * 60;
+
+export const isOwnerSessionFresh = (authTimeSeconds, nowMs = Date.now()) => (
+  Number.isInteger(authTimeSeconds) && nowMs / 1000 - authTimeSeconds <= OWNER_SESSION_MAX_AGE_S
+);
