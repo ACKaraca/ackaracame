@@ -3,7 +3,7 @@
     "public": "dist",
     "cleanUrls": true,
     "trailingSlash": false,
-    "ignore": ["firebase.json", "**/node_modules/**", "users.json", "*.local", "**/*.map"],
+    "ignore": ["firebase.json", "**/node_modules/**", "users.json", "*.local", "**/*.map", "**/.env*", "**/.DS_Store", "**/Thumbs.db"],
     "headers": [
       {
         "source": "**",
