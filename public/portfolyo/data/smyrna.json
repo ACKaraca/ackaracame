@@ -83,6 +83,5 @@
    "caption": "İmzalı 'Yangın Tedbirleri Planı' paftası (1-2-3-4. kat): yangın lejantı, acil durum ve yangın talimatı panoları, mimar kaşesi/imzası"
   }
  ],
- "visuals": [],
- "notes": "Bilgiler pafta yazılarından doğrulandı: 'BEST SMYRNA OTEL (303/10)', kat başlıkları, mahal adları, yangın lejantı (10 sembol), 'MİMAR S. AHMET CEM KARACA' kaşesi. Doğrulanamayanlar (metne konmadı): m², kat yükseklikleri, ada/parsel, ruhsat/proje tarihi, '303/10'un ruhsat mı yoksa ada/parsel mi olduğu (başlıkta parantez içinde, ruhsat varsayıldı), spiral merdivenin resmî 'acil kaçış merdiveni' niteliği, kimin için/hangi kurum adına hazırlandığı. PDF üretim tarihi 08/2026 (AutoCAD 2026) -> term '2026' olarak bırakıldı. Hero, zemin kat planının yalnız plan kısmından (başlık bloğu/lejant çıkarılmış) üretilen koyu blueprint versiyonudur; plan sağda, sol taraf yazı için boş. Arşiv TIF'i (23756x7192) iki kırpıma bölündü (concept_imgs): bodrum/zemin/normal kat planları ve kesit/görünüşler; taramadaki plan düzeni mevcut yangın paftalarındaki (6 oda/kat, zemin kat) ile birebir aynı değil, arşiv görseli olarak etiketlendi. Ayrıca imzalı VAZ/ZEM/ÇAT paftaları (yeşil çerçeveli) aynı biçimde mevcut ama yalnız KAT paftası bütün olarak kullanıldı; gerekirse eklenebilir. Çıktıda dış spiral merdiven 'acil çıkış' olarak adlandırılmadı."
+ "visuals": []
 }
