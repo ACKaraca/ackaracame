@@ -105,6 +105,8 @@ const PAFTA_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const MAX_PAFTA_LOOKUPS_PER_IP = 30;
 const MAX_LEARNING_LOOKUPS_PER_IP = 60;
 const MAX_LEARNING_AI_CALLS_PER_HOUR = 120;
+// A day of heavy study stays far below this; it only caps what a stolen owner session can spend.
+const MAX_LEARNING_AI_CALLS_PER_DAY = 500;
 const LEARNING_PATH = 'learning/almanca';
 const SEED_LEASE_MS = 10 * 60 * 1000;
 const SEED_MIGRATION_PATH = 'systemMigrations/content-seed-v2';
@@ -1943,6 +1945,12 @@ const runLearningAi = async (request, validate, run) => {
     throw toHttpsValidationError(error);
   }
   try {
+    await consumeRateLimit({
+      prefix: 'learning-ai-day',
+      subject: actor.uid,
+      windowMs: 24 * RATE_LIMIT_WINDOW_MS,
+      max: MAX_LEARNING_AI_CALLS_PER_DAY
+    });
     await consumeRateLimit({
       prefix: 'learning-ai',
       subject: actor.uid,
