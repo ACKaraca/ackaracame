@@ -603,6 +603,9 @@ describe('Storage publication boundary', () => {
     await assertFails(adminStorage.ref('media/projects/public-project/existing.png').delete());
     await assertFails(adminStorage.ref('media/journal/public-entry/existing.png').delete());
     await assertFails(adminStorage.ref('media/site/main/existing.png').delete());
+    const anonymousStorage = testEnv.unauthenticatedContext().storage();
+    await assertSucceeds(anonymousStorage.ref('media/site/main/existing.png').getMetadata());
+    await assertFails(anonymousStorage.ref('media/site/main').listAll());
   });
 });
 
