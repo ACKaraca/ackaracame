@@ -73,7 +73,7 @@ import {
 } from './validation.js';
 import { projectPublicLearning, validatePhotoCheck, validateSpeech } from './learning-validation.js';
 import { AiProviderError, checkPhotos, speechFeedback, synthesizeSpeech } from './learning-ai.js';
-import { getRequestIp } from './request-ip.js';
+import { getRequestIp, rateLimitSubject } from './request-ip.js';
 import { isOwnerSessionFresh } from './auth-config.js';
 
 initializeApp();
@@ -360,7 +360,7 @@ const consumeRateLimit = async ({ prefix, subject, windowMs, max }) => {
 
 const consumePaftaLookupRateLimit = (request) => consumeRateLimit({
   prefix: 'pafta-ip',
-  subject: getRequestIp(request),
+  subject: rateLimitSubject(getRequestIp(request)),
   windowMs: PAFTA_RATE_LIMIT_WINDOW_MS,
   max: MAX_PAFTA_LOOKUPS_PER_IP
 });
@@ -1008,7 +1008,7 @@ export const submitInquiry = onCall({
   const nowMs = Date.now();
   const windowStartMs = Math.floor(nowMs / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS;
   const bucket = String(windowStartMs);
-  const ipFingerprint = hmac(salt, getRequestIp(request));
+  const ipFingerprint = hmac(salt, rateLimitSubject(getRequestIp(request)));
   const emailFingerprint = hmac(salt, inquiry.email);
   const ipLimitRef = db.collection('rateLimits').doc(`inquiry-ip-${bucket}-${ipFingerprint}`);
   const emailLimitRef = db.collection('rateLimits').doc(`inquiry-email-${bucket}-${emailFingerprint}`);
@@ -1912,7 +1912,7 @@ export const getPublicLearningTrack = onCall({
   try {
     await consumeRateLimit({
       prefix: 'learning-ip',
-      subject: getRequestIp(request),
+      subject: rateLimitSubject(getRequestIp(request)),
       windowMs: PAFTA_RATE_LIMIT_WINDOW_MS,
       max: MAX_LEARNING_LOOKUPS_PER_IP
     });

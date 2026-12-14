@@ -85,3 +85,16 @@ export const getRequestIp = (request, { trustedProxyHops = 1 } = {}) => {
 
   return FALLBACK_IP;
 };
+
+// Rate-limit key for an address. An IPv6 subscriber holds a whole /64, so the
+// counter is keyed on that prefix instead of on one of its 2^64 addresses.
+export const rateLimitSubject = (ip) => {
+  if (isIP(ip) !== 6) return ip;
+  const [head, tail] = ip.split('::');
+  const leading = head ? head.split(':') : [];
+  const trailing = tail ? tail.split(':') : [];
+  const groups = tail === undefined
+    ? leading
+    : [...leading, ...Array(Math.max(0, 8 - leading.length - trailing.length)).fill('0'), ...trailing];
+  return `${groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':')}::/64`;
+};
