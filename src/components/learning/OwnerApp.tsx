@@ -9,6 +9,7 @@ import {
   type StoredUnit,
 } from '../../domain/learning';
 import type { OwnerBackend } from '../../lib/learning/backend';
+import { Chat } from './Chat';
 import { Guide } from './Guide';
 import { Listening, Notebook, PhotoCheck, Review, Speaking } from './views';
 
@@ -145,6 +146,7 @@ export default function OwnerApp({ backend, onExit }: { backend: OwnerBackend; o
   if (view === 'rehber') return sub('Nasıl kullanılır', <Guide />);
   if (view === 'hata') return sub('Hata defteri', <Notebook errors={data.errors} />);
   if (view === 'kelime') return sub('Kelime tekrarı', <Review cards={data.cards} backend={backend} put={put} />);
+  if (view === 'sohbet') return sub('Sohbet', <Chat chats={data.chats} backend={backend} put={put} />);
   if (unit && view === 'foto') {
     return sub('Fotoğraf kontrolü', (
       <PhotoCheck key={unit.id} unit={unit} checks={data.checks} backend={backend} put={put} />
@@ -186,6 +188,7 @@ export default function OwnerApp({ backend, onExit }: { backend: OwnerBackend; o
             <a href="#foto">Fotoğraf kontrolü</a>
             <a href="#dikte">Dinle / dikte</a>
             <a href="#konus">Konuş</a>
+            <a href="#sohbet">Sohbet</a>
             <a href="#kelime">Kelime tekrarı<span>{dueCount || ''}</span></a>
             <a href="#hata">Hata defteri<span>{data.errors.length || ''}</span></a>
           </nav>

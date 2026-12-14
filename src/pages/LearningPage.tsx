@@ -20,7 +20,7 @@ import '../styles/learning.css';
 const OwnerRoot = lazy(() => import('../components/learning/OwnerRoot'));
 
 const OWNER_FLAG = 'almanca-owner';
-const EMPTY: PublicLearning = { units: [], days: [], writings: [] };
+const EMPTY: PublicLearning = { units: [], days: [], writings: [], chats: [] };
 
 const copy = {
   tr: {
@@ -37,6 +37,8 @@ const copy = {
     total: 'toplam',
     review: 'tekrar günü',
     writings: 'Yazılar',
+    chats: 'Sohbetler',
+    minutes: (count: number) => `${count} dk`,
     error: 'İlerleme şu an yüklenemedi.',
     owner: 'Sahip girişi',
     locale: 'tr-TR',
@@ -55,6 +57,8 @@ const copy = {
     total: 'total',
     review: 'review day',
     writings: 'Writing',
+    chats: 'Conversations',
+    minutes: (count: number) => `${count} min`,
     error: 'Progress could not be loaded right now.',
     owner: 'Owner sign-in',
     locale: 'en-GB',
@@ -194,6 +198,20 @@ export default function LearningPage() {
                 ) : null}
               </article>
             ))}
+          </section>
+        ) : null}
+
+        {data.chats.length ? (
+          <section aria-labelledby="almanca-chats">
+            <h2 id="almanca-chats">{t.chats}</h2>
+            <ul className="almanca-chats">
+              {data.chats.map((chat, index) => (
+                <li key={index}>
+                  <small>{dayLabel.format(new Date(`${chat.date}T00:00:00Z`))}, {t.minutes(chat.minutes)}</small>
+                  {chat.note}
+                </li>
+              ))}
+            </ul>
           </section>
         ) : null}
 

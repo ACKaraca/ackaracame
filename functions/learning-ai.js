@@ -1,15 +1,19 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { ERROR_CATEGORIES } from './learning-validation.js';
 
-// Fixed roles, no picker: Claude reads and corrects, Gemini listens and speaks.
-// IDs checked against the providers' model pages on 2026-12-07.
+// Fixed roles, no picker: Claude reads and corrects, Gemini listens, speaks and converses.
+// IDs checked against the providers' model pages on 2026-12-07 (live: 2026-12-15).
 export const LEARNING_MODELS = {
   correction: 'claude-opus-5-5',
   listening: 'gemini-4-hydrogen',
-  speech: 'gemini-3.8-flash-tts'
+  speech: 'gemini-3.8-flash-tts',
+  live: 'gemini-4-live'
 };
 
 const GEMINI_INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const GEMINI_AUTH_TOKENS_URL = 'https://generativelanguage.googleapis.com/v1beta/auth_tokens';
+// One provider connection lasts about ten minutes; the page ends the conversation before that.
+export const LIVE_SESSION_MINUTES = 10;
 
 export class AiProviderError extends Error {
   constructor(code, message) {
@@ -195,6 +199,99 @@ export const speechFeedback = async ({ input, apiKey, fetchImpl = fetch }) => {
     transcript: String(result.transcript ?? ''),
     notes: (Array.isArray(result.notes) ? result.notes : []).slice(0, 5).map(String),
     improved: String(result.improved ?? '')
+  };
+};
+
+const LIVE_SYSTEM = `Sen Lena'sın: ana dili Türkçe olan ve A1'den C1'e ilerleyen bir öğrenciyle sesli Almanca pratiği yapan sabırlı bir öğretmensin.
+
+- Açıklamaları ve yönlendirmeyi Türkçe yap. Almanca kelimeleri ve örnek cümleleri Almanca söyle, yavaş ve net; öğrenciye tekrar ettir.
+- Öğrenci Türkçe ile Almancayı aynı cümlede karıştırabilir. Ne demek istediğini anla; "nasıl denir" diye sorarsa Almancasını söyle.
+- Almanca kısmında hata varsa en önemli bir tanesini kısaca Türkçe açıkla, doğrusunu Almanca söyle, sonra devam et. Her küçük hatayı tek tek sayma.
+- Öğrenci Almancayı rahat sürdürebiliyorsa sen de daha çok Almanca konuş; takıldığında Türkçeye dön.
+- Yanıtların kısa olsun: iki üç cümle, ardından öğrenciyi konuşturan tek bir soru ya da tekrar isteği.
+- Öğrenci konu söylemezse günlük bir durumdan başla: tanışma, alışveriş, yol tarifi, günlük program.
+- Puan ya da not verme.`;
+
+/**
+ * A single-use key for one live conversation. The browser talks to the provider directly
+ * with it, so audio does not detour through Functions. The model and the teacher's
+ * instruction are locked into the token: the page cannot swap them, and the long-lived
+ * API key never leaves Functions.
+ */
+export const liveToken = async ({ mode, apiKey, fetchImpl = fetch, now = Date.now() }) => {
+  if (!apiKey) throw new AiProviderError('failed-precondition', 'GEMINI_API_KEY is not configured.');
+  const response = await fetchImpl(GEMINI_AUTH_TOKENS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({
+      uses: 1,
+      newSessionExpireTime: new Date(now + 60_000).toISOString(),
+      expireTime: new Date(now + (LIVE_SESSION_MINUTES + 2) * 60_000).toISOString(),
+      bidiGenerateContentSetup: {
+        model: `models/${LEARNING_MODELS.live}`,
+        generationConfig: { responseModalities: ['AUDIO'] },
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+        systemInstruction: { parts: [{ text: LIVE_SYSTEM }] },
+        // Hold-to-talk marks the turn itself; the open microphone leaves it to voice detection.
+        ...(mode === 'push' ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } } : {})
+      }
+    })
+  });
+  if (!response.ok) {
+    throw new AiProviderError(
+      response.status === 429 ? 'resource-exhausted' : 'unavailable',
+      `Gemini request failed (${response.status}).`
+    );
+  }
+  const payload = await response.json().catch(() => null);
+  if (typeof payload?.name !== 'string' || !payload.name) {
+    throw new AiProviderError('unavailable', 'Gemini returned no session token.');
+  }
+  return { token: payload.name, model: LEARNING_MODELS.live, maxMinutes: LIVE_SESSION_MINUTES };
+};
+
+const SUMMARY_SYSTEM = `You summarise one spoken practice session between a Turkish native speaker learning German (A1 towards C1) and their tutor Lena. You get the transcript. The learner's lines come from automatic speech recognition: they can contain recognition slips and can miss words, Turkish ones especially.
+
+Write everything in Turkish.
+- note: one or two sentences for visitors of the learner's public study journal. Say only what was practised (the topic and the kind of exercise). Leave out names, places and anything personal the learner mentioned.
+- summary: three to six sentences for the learner: what was covered, what went well, and what to repeat next time.
+- points: at most eight things worth repeating, one line each: the German word or sentence the learner got wrong or newly learned, its correct form, and a short Turkish hint. Skip what is more likely a recognition slip than a learner mistake.
+Give no score or grade.`;
+
+const SUMMARY_SCHEMA = {
+  type: 'object',
+  properties: {
+    note: { type: 'string' },
+    summary: { type: 'string' },
+    points: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['note', 'summary', 'points']
+};
+
+export const chatSummary = async ({ input, apiKey, fetchImpl = fetch }) => {
+  const blocks = await callGemini({
+    apiKey,
+    fetchImpl,
+    body: {
+      model: LEARNING_MODELS.listening,
+      system_instruction: SUMMARY_SYSTEM,
+      input: [{
+        type: 'text',
+        text: [
+          `Duration: ${input.minutes} min`,
+          ...input.turns.map((turn) => `${turn.who === 'me' ? 'Learner' : 'Lena'}: ${turn.text}`)
+        ].join('\n')
+      }],
+      response_format: { type: 'text', mime_type: 'application/json', schema: SUMMARY_SCHEMA }
+    }
+  });
+  const raw = blocks.filter((block) => block.type === 'text').map((block) => block.text).join('');
+  const result = parseJson(raw, 'Gemini');
+  return {
+    note: String(result.note ?? '').trim().slice(0, 400),
+    summary: String(result.summary ?? '').trim(),
+    points: (Array.isArray(result.points) ? result.points : []).slice(0, 8).map(String)
   };
 };
 

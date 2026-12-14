@@ -35,6 +35,17 @@ export const Guide = () => (
       <li><strong>Kaydımı, sonra örneği dinle</strong> ikisini art arda çalar.</li>
     </ul>
 
+    <h2>Sohbet</h2>
+    <ul className="almanca-notes">
+      <li>Lena ile sesli pratik. Türkçe açıklar, Almancayı Almanca söyler; Türkçe ile Almancayı karıştırarak konuşabilirsin.</li>
+      <li><strong>Basılı tut, konuş</strong>: düğmeyi basılı tutarken dinler, bırakınca yanıtlar. Gürültülü yerde bunu seç.</li>
+      <li><strong>Açık mikrofon</strong>: sustuğunda kendisi yanıtlar, konuşurken sözünü kesebilirsin. Hoparlörle kendi sesini duyabilir; kulaklık tak.</li>
+      <li>Bir sohbet en çok 10 dakika sürer. Uzun süre sessiz kalırsan kendiliğinden biter.</li>
+      <li><strong>Sohbeti bitir</strong> özeti, tekrar edilecekleri, dökümü ve ses kaydını kaydeder. Eski sohbetler ekranın altındaki listede durur.</li>
+      <li>Ziyaretçi yalnız tarihi, süreyi ve bir iki cümlelik notu görür. <strong>Ziyaretçilere göster</strong> işaretini kaldırırsan o da görünmez.</li>
+      <li>Karışık cümlelerde döküm Türkçe kısmı atlayabilir; ses kaydı tamdır.</li>
+    </ul>
+
     <h2>Kelime tekrarı</h2>
     <ul className="almanca-notes">
       <li>Karta dokun: Almancası artikeli ve çoğuluyla açılır, sesi çalar.</li>
@@ -49,14 +60,14 @@ export const Guide = () => (
 
     <h2>Ziyaretçiler ne görür</h2>
     <ul className="almanca-notes">
-      <li>Geri sayım, ciltlerin ilerlemesi, çalışma takvimi, gün serisi ve yayımladığın yazılar.</li>
-      <li>Kelimelerin, hata defterin, başlamadığın üniteler ve yayımlamadığın yazılar görünmez.</li>
+      <li>Geri sayım, ciltlerin ilerlemesi, çalışma takvimi, gün serisi, yayımladığın yazılar ve sohbetlerin kısa notu.</li>
+      <li>Kelimelerin, hata defterin, başlamadığın üniteler, yayımlamadığın yazılar, sohbet dökümleri ve ses kayıtları görünmez.</li>
     </ul>
 
     <h2>Sınırlar</h2>
     <ul className="almanca-notes">
-      <li>Fotoğraf kontrolü, konuşma ve seslendirme toplamda saatte 120 kez çalışır.</li>
-      <li>Fotoğraflar ve ses kayıtları saklanmaz; yalnız sonuçları kaydedilir.</li>
+      <li>Fotoğraf kontrolü, konuşma, seslendirme ve sohbet toplamda saatte 120 kez çalışır.</li>
+      <li>Fotoğraflar ve <strong>Konuş</strong> kayıtları saklanmaz; yalnız sonuçları kaydedilir. Sohbet kayıtları saklanır ve yalnız sana açıktır.</li>
       <li>Giriş bu cihazda 7 gün açık kalır; sayfa doğrudan sahip ekranıyla açılır. <strong>Çıkış</strong> hemen kapatır. Aynı cihazda Studio da bu süre boyunca giriş istemez.</li>
     </ul>
   </>

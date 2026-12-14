@@ -135,6 +135,20 @@ service firebase.storage {
       allow delete: if false;
     }
 
+    // Recordings of the owner's German conversations. Never public: visitors only get
+    // the short note that the getPublicLearningTrack callable projects from Firestore.
+    match /learning/almanca/chats/{fileName} {
+      allow read, delete: if isAdmin();
+      // A recording is written once; a second upload under the same name is refused.
+      allow create: if isAdmin()
+        && resource == null
+        && fileName.matches('^s[a-z0-9]{1,20}[.](webm|mp4)$')
+        && request.resource.size > 0
+        && request.resource.size <= 20 * 1024 * 1024
+        && request.resource.contentType in ['audio/webm', 'audio/mp4'];
+      allow update: if false;
+    }
+
     // Legacy objects are quarantined. The rebuilt site uses scoped /media paths.
     match /images/{allPaths=**} {
       allow read: if isAdmin();

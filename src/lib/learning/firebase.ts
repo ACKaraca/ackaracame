@@ -1,6 +1,8 @@
 import type { Functions } from 'firebase/functions';
 import {
+  chatSummarySchema,
   checkResultSchema,
+  liveTokenSchema,
   publicLearningSchema,
   speechFeedbackSchema,
   type Kind,
@@ -30,7 +32,7 @@ export const createOwnerBackend = async (): Promise<OwnerBackend> => {
     import('../firebase/client'),
     import('firebase/firestore'),
   ]);
-  const { db, functions } = requireFirebaseServices();
+  const { db, functions, storage } = requireFirebaseServices();
   const { collection, doc, getDocs, query, where, writeBatch } = firestore;
   const rows = async <T,>(kind: Kind, dueOnly = false) => {
     const source = collection(db, ROOT, kind);
@@ -41,14 +43,15 @@ export const createOwnerBackend = async (): Promise<OwnerBackend> => {
 
   return {
     load: async (): Promise<OwnerData> => {
-      const [units, cards, errors, checks, days] = await Promise.all([
+      const [units, cards, errors, checks, days, chats] = await Promise.all([
         rows<OwnerData['units'][number]>('units'),
         rows<OwnerData['cards'][number]>('cards', true),
         rows<OwnerData['errors'][number]>('errors'),
         rows<OwnerData['checks'][number]>('checks'),
         rows<OwnerData['days'][number]>('days'),
+        rows<OwnerData['chats'][number]>('chats'),
       ]);
-      return { units, cards, errors, checks, days };
+      return { units, cards, errors, checks, days, chats };
     },
     save: async (kind, docs) => {
       // Firestore batches hold at most 500 writes.
@@ -66,6 +69,21 @@ export const createOwnerBackend = async (): Promise<OwnerBackend> => {
       const data = await call(functions, 'learningSpeech', { action: 'tts', text }, 130_000) as { audioBase64?: unknown };
       if (typeof data.audioBase64 !== 'string') throw new Error('Ses üretilemedi.');
       return data.audioBase64;
+    },
+    liveToken: async (mode) => liveTokenSchema.parse(await call(functions, 'learningSpeech', { action: 'liveToken', mode })),
+    chatSummary: async (input) => (
+      chatSummarySchema.parse(await call(functions, 'learningSpeech', { action: 'chatSummary', ...input }, 130_000))
+    ),
+    saveRecording: async (id, audio) => {
+      const { ref, uploadBytes } = await import('firebase/storage');
+      const stored = `${ROOT}/chats/${id}.${audio.type === 'audio/mp4' ? 'mp4' : 'webm'}`;
+      await uploadBytes(ref(storage, stored), audio, { contentType: audio.type });
+      return stored;
+    },
+    // Storage rules let only the owner fetch this link; it is asked for when the owner presses play.
+    recordingUrl: async (stored) => {
+      const { getDownloadURL, ref } = await import('firebase/storage');
+      return getDownloadURL(ref(storage, stored));
     },
   };
 };

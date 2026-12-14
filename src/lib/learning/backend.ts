@@ -1,4 +1,14 @@
-import type { CheckResult, Kind, OwnerData, PublicLearning, SpeechFeedback } from '../../domain/learning';
+import type {
+  ChatMode,
+  ChatSummary,
+  ChatTurn,
+  CheckResult,
+  Kind,
+  LiveToken,
+  OwnerData,
+  PublicLearning,
+  SpeechFeedback,
+} from '../../domain/learning';
 
 export interface PhotoCheckInput {
   unitTitle: string;
@@ -15,6 +25,12 @@ export interface OwnerBackend {
   speechFeedback: (input: { task: string; audioBase64: string }) => Promise<SpeechFeedback>;
   /** Base64 WAV. */
   synthesize: (text: string) => Promise<string>;
+  /** A single-use key that opens one live conversation straight from the browser. */
+  liveToken: (mode: ChatMode) => Promise<LiveToken>;
+  chatSummary: (input: { turns: ChatTurn[]; minutes: number }) => Promise<ChatSummary>;
+  /** Stores a conversation recording and returns where it is kept. */
+  saveRecording: (id: string, audio: Blob) => Promise<string>;
+  recordingUrl: (stored: string) => Promise<string>;
 }
 
 /**

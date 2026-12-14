@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import example from '../../docs/almanca-ornek-unite.json';
 import {
+  appendTurn,
   cardsForUnit,
   currentStreak,
   diffWords,
@@ -128,5 +129,20 @@ describe('dictation diff', () => {
       ['ok:Ich', 'ok:wohne', 'missing:in', 'ok:Istanbul.', 'extra:sehr'],
     );
     expect(states('Hallo', '')).toEqual(['missing:Hallo']);
+  });
+});
+
+describe('conversation transcript', () => {
+  it('joins the fragments of one speaker and starts a new turn when the speaker changes', () => {
+    let turns = appendTurn([], 'me', ' Ich möchte');
+    turns = appendTurn(turns, 'me', ' einen Kaffee.');
+    turns = appendTurn(turns, 'lena', 'Prima!');
+    turns = appendTurn(turns, 'lena', '');
+    turns = appendTurn(turns, 'me', 'Danke.');
+    expect(turns).toEqual([
+      { who: 'me', text: 'Ich möchte einen Kaffee.' },
+      { who: 'lena', text: 'Prima!' },
+      { who: 'me', text: 'Danke.' },
+    ]);
   });
 });

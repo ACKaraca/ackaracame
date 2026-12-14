@@ -489,6 +489,38 @@
   line-height: 1.55;
 }
 
+.almanca-chat {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.55;
+}
+
+.almanca-chat small {
+  display: block;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.almanca-recording {
+  width: 100%;
+}
+
+.almanca-chats {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.almanca-chats small {
+  display: block;
+  color: var(--ink-soft);
+}
+
 .almanca-hold {
   min-height: 5rem;
   touch-action: none;

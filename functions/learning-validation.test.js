@@ -31,7 +31,7 @@ test('photo checks reject payloads above the callable body budget', () => {
   );
 });
 
-test('speech requests are limited to the two fixed actions', () => {
+test('speech requests are limited to the fixed actions', () => {
   assert.deepEqual(validateSpeech({ action: 'tts', text: 'Guten Tag' }), { action: 'tts', text: 'Guten Tag' });
   assert.deepEqual(
     validateSpeech({ action: 'feedback', task: 'Stellen Sie sich vor.', audioBase64: 'UklGRg==' }),
@@ -64,6 +64,17 @@ test('the visitor projection exposes progress and published writing only', () =>
       },
       { id: 'k2', unitId: 'c1-u01', transcript: 'gizli yazı', isPublic: false, createdAt: '2026-12-09T10:00:00.000Z' },
       { id: 'k3', unitId: 'c1-u01', transcript: 'bayraksız', createdAt: '2026-12-09T10:00:00.000Z' }
+    ],
+    chats: [
+      {
+        id: 's1', date: '2026-12-10', minutes: 7, note: ' Sipariş verme çalışıldı. ', isPublic: true,
+        summary: 'özel özet', points: ['özel madde'], turns: [{ who: 'me', text: 'özel döküm' }],
+        audio: 'learning/almanca/chats/s1.webm', createdAt: '2026-12-10T10:00:00.000Z'
+      },
+      { id: 's2', date: '2026-12-11', minutes: 99, note: 'Yol tarifi.', isPublic: true, createdAt: '2026-12-11T10:00:00.000Z' },
+      { id: 's3', date: '2026-12-12', minutes: 5, note: 'gizli sohbet', isPublic: false },
+      { id: 's4', date: '2026-12-12', minutes: 5, note: '', isPublic: true },
+      { id: 's5', date: 'bozuk', minutes: 5, note: 'gizli tarih', isPublic: true }
     ]
   });
 
@@ -77,8 +88,32 @@ test('the visitor projection exposes progress and published writing only', () =>
     corrections: [{ wrong: 'ich', correct: 'Ich', category: 'yazim', note: 'Büyük harf.' }],
     createdAt: '2026-12-08T10:00:00.000Z'
   }]);
+  assert.deepEqual(projection.chats, [
+    { date: '2026-12-11', minutes: 60, note: 'Yol tarifi.' },
+    { date: '2026-12-10', minutes: 7, note: 'Sipariş verme çalışıldı.' }
+  ]);
   const serialized = JSON.stringify(projection);
-  for (const leak of ['gizli', 'bayraksız', 'özel', 'Im Café', 'Tisch', 'k2', 'k3']) {
+  for (const leak of ['gizli', 'bayraksız', 'özel', 'Im Café', 'Tisch', 'k2', 'k3', 's1', 'webm']) {
     assert.equal(serialized.includes(leak), false, leak);
   }
+});
+
+test('live conversation requests accept the two modes and a bounded transcript', () => {
+  assert.deepEqual(validateSpeech({ action: 'liveToken', mode: 'push' }), { action: 'liveToken', mode: 'push' });
+  assert.deepEqual(validateSpeech({ action: 'liveToken', mode: 'open', model: 'other' }), { action: 'liveToken', mode: 'open' });
+  assert.throws(() => validateSpeech({ action: 'liveToken', mode: 'video' }), ValidationError);
+
+  const turns = [{ who: 'me', text: ' Ich möchte ein Kaffee. ' }, { who: 'lena', text: 'einen Kaffee' }];
+  assert.deepEqual(validateSpeech({ action: 'chatSummary', minutes: 7, turns }), {
+    action: 'chatSummary',
+    minutes: 7,
+    turns: [{ who: 'me', text: 'Ich möchte ein Kaffee.' }, { who: 'lena', text: 'einen Kaffee' }]
+  });
+  assert.throws(() => validateSpeech({ action: 'chatSummary', minutes: 7, turns: [] }), ValidationError);
+  assert.throws(() => validateSpeech({ action: 'chatSummary', minutes: 0, turns }), ValidationError);
+  assert.throws(() => validateSpeech({ action: 'chatSummary', minutes: 7, turns: [{ who: 'system', text: 'x' }] }), ValidationError);
+  assert.throws(
+    () => validateSpeech({ action: 'chatSummary', minutes: 7, turns: Array(20).fill({ who: 'me', text: 'a'.repeat(3500) }) }),
+    /total size/u
+  );
 });
