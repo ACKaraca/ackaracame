@@ -1,0 +1,127 @@
+name: Deploy master
+
+on:
+  push:
+    branches: [master]
+    # Documentation never reaches the site or the backend.
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'CLAUDE.md'
+      - 'DESIGN.md'
+      - 'functions/README.md'
+
+permissions:
+  contents: read
+
+# Runs finish in push order, so the newest master is always the last one released.
+concurrency:
+  group: deploy-master
+  cancel-in-progress: false
+
+jobs:
+  quality:
+    # The personal mirror receives this file too; only the source repository deploys.
+    if: github.repository == 'ACKaraca/ackaracame'
+    uses: ./.github/workflows/quality.yml
+
+  deploy:
+    # Pushes land without review, so this gate is the only check before production.
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    # Shared with production-deploy.yml: one release at a time, and a running one is never cancelled.
+    concurrency:
+      group: ackaraca-production
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      # Install every executable before the configuration and the short-lived
+      # credential exist on the runner. firebase-tools is a lockfile-bound dev dependency.
+      - name: Install locked web, Function, and deploy dependencies
+        run: |
+          npm ci
+          npm ci --prefix functions
+
+      # Files instead of process variables: the same .env gives the same bundle on any machine.
+      - name: Write the web and Functions configuration, failing closed on a missing value
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          ACKARACA_STORAGE_BUCKET: ${{ secrets.ACKARACA_STORAGE_BUCKET }}
+          ACKARACA_ADMIN_EMAIL: ${{ secrets.ACKARACA_ADMIN_EMAIL }}
+          SITE_REBUILD_WEBHOOK_HOST: ${{ vars.SITE_REBUILD_WEBHOOK_HOST }}
+          SITE_REBUILD_PROVIDER: ${{ vars.SITE_REBUILD_PROVIDER }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.ACKARACA_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_APPCHECK_SITE_KEY: ${{ vars.VITE_FIREBASE_APPCHECK_SITE_KEY }}
+          VITE_FIREBASE_FUNCTIONS_REGION: europe-west1
+        run: |
+          umask 077
+          write_env() {
+            local file="$1" name
+            shift
+            for name in "$@"; do
+              if [ -z "${!name}" ]; then
+                echo "$name is not set in the production environment." >&2
+                exit 1
+              fi
+              printf '%s=%s\n' "$name" "${!name}"
+            done > "$file"
+          }
+          write_env .env \
+            VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_PROJECT_ID \
+            VITE_FIREBASE_STORAGE_BUCKET VITE_FIREBASE_MESSAGING_SENDER_ID VITE_FIREBASE_APP_ID \
+            VITE_FIREBASE_APPCHECK_SITE_KEY VITE_FIREBASE_FUNCTIONS_REGION
+          write_env "functions/.env.${FIREBASE_PROJECT_ID:?FIREBASE_PROJECT_ID is not set in the production environment.}" \
+            ACKARACA_STORAGE_BUCKET ACKARACA_ADMIN_EMAIL SITE_REBUILD_WEBHOOK_HOST SITE_REBUILD_PROVIDER
+
+      - name: Build the site
+        run: npm run build
+
+      - name: Authenticate to Google Cloud without a stored key
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: ${{ secrets.FIREBASE_PROJECT_ID }}
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Deploy rules, indexes, Storage, Functions, and Hosting
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: >-
+          npx --no-install firebase deploy
+          --only firestore:rules,firestore:indexes,storage,functions,hosting
+          --project "$FIREBASE_PROJECT_ID" --non-interactive
+
+      - name: Confirm the live page is this build
+        run: |
+          expected="$(sha256sum < dist/index.html)"
+          echo "dist/index.html sha256: ${expected%% *}"
+          for attempt in 1 2 3 4 5 6; do
+            if [ "$(curl -fsS https://ackaraca.me/ | sha256sum)" = "$expected" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "https://ackaraca.me/ does not serve this build's index.html." >&2
+          exit 1

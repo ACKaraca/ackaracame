@@ -82,7 +82,8 @@ npm run audit:policy     # bağımlılık güvenlik denetimi
 npm run build
 ```
 
-CI (`quality.yml`) aynı adımları her pull request'te çalıştırır.
+CI (`quality.yml`) aynı adımları her pull request'te ve `master`'a giden her
+push'ta, yayından önce çalıştırır.
 
 `audit:policy`, çalışma zamanı bağımlılıklarında bilinen açık kabul etmez. Tek
 istisna, deploy aracı `firebase-tools` içindeki iki orta seviyeli uyarıdır;
@@ -105,38 +106,105 @@ Ortam değişkenleri için şablonlar: [`.env.example`](.env.example) (web) ve
 
 ## Yayınlama
 
-Canlıya çıkarken `firebase deploy` doğrudan kullanılmaz; `npm run deploy:production`
-çalıştırılır. Bu komut içeriği Firestore'dan alıp siteyi derler, medya erişim
-listesini önce eski ve yeni dosyaların birleşimine açar, Firebase kaynaklarını
-yayınlar ve yalnızca hepsi başarılı olursa listeyi yeni sürüme daraltır. Bir
-adım başarısız olursa eski sitenin görselleri erişilebilir kalır.
+`master`'a giden her push kendiliğinden yayına girer; PR birleşmesi ile doğrudan
+commit arasında fark yoktur ve PR zorunlu değildir.
+[`deploy-master.yml`](.github/workflows/deploy-master.yml) önce kalite denetimini
+([`quality.yml`](.github/workflows/quality.yml): lint, tip denetimi, testler,
+kural testleri, bağımlılık denetimi, derleme) çalıştırır. Denetim geçmezse yayın
+başlamaz ve canlı site önceki sürümde kalır. Geçerse site derlenir ve şu komut
+çalışır:
 
-Normalde bunu elle çalıştırmazsınız. Studio'daki her kayıt
-[`production-deploy.yml`](.github/workflows/production-deploy.yml) workflow'unu
-`site-rebuild` olayıyla tetikler. İşler tek bir sırada çalışır ve workflow,
-uzun ömürlü anahtar yerine GitHub OIDC ile Workload Identity Federation kullanır.
+```bash
+firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting --project <proje> --non-interactive
+```
 
-Workflow için gerekenler:
+Son adım, canlı ana sayfanın o derlemedeki `dist/index.html` ile aynı olduğunu
+SHA-256 ile doğrular. Yayınlar tek sırada çalışır; çalışan bir yayın iptal
+edilmez. Yalnızca belge değişen push'lar (`docs/`, `README.md`, `CLAUDE.md`,
+`DESIGN.md`, `functions/README.md`) yayın başlatmaz. İnceleme adımı olmadığı için
+göndermeden önce değişikliğinizle ilgili kontrolleri yerelde çalıştırın ve
+çalışmayı izleyin (`gh run watch`).
 
-- Production environment secret'ları: `FIREBASE_PROJECT_ID`,
-  `ACKARACA_STORAGE_BUCKET`, `ACKARACA_ADMIN_EMAIL`,
-  `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`
-- Environment variable'ları: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
+### Kimlik ve yetkiler
+
+Workflow uzun ömürlü anahtar kullanmaz. GitHub OIDC belirteci Workload Identity
+Federation ile bir yayın servis hesabına çevrilir; sağlayıcı yalnızca bu deponun
+`refs/heads/master` dalından gelen belirteçleri kabul eder. Servis hesabının
+rolleri `firebase deploy` komutunun gerektirdikleriyle sınırlıdır:
+
+| Rol | Kapsam | Neden |
+| --- | --- | --- |
+| `roles/firebasehosting.admin` | proje | Hosting sürümü oluşturup yayınlamak, proje bilgisini okumak |
+| `roles/firebaserules.admin` | proje | Firestore ve Storage kurallarını yayınlamak |
+| `roles/datastore.indexAdmin` | proje | Firestore index'lerini yayınlamak, tetikleyiciler için veritabanı konumunu okumak |
+| `roles/cloudfunctions.admin` | proje | 2. nesil fonksiyonları (Cloud Run ve Eventarc dahil) oluşturmak, güncellemek, silmek |
+| `roles/cloudscheduler.admin` | proje | Zamanlanmış fonksiyonun Cloud Scheduler işini güncellemek |
+| `roles/secretmanager.viewer` | proje | Fonksiyonların kullandığı secret'ların varlığını doğrulamak; değerleri okuyamaz |
+| `roles/firebasestorage.viewer` | proje | Storage kuralları için varsayılan bucket adını okumak |
+| `roles/serviceusage.serviceUsageConsumer` | proje | Firebase CLI'nin API durumu sorgularında projeyi kota projesi olarak kullanmak |
+| Özel rol (`firebaseauth.configs.get`, `firebaseauth.configs.update`) | proje | Giriş öncesi çalışan (blocking) fonksiyonları Authentication'a kaydetmek; kullanıcı verisine erişmez |
+| `roles/iam.serviceAccountUser` | Functions çalışma hesabı | Fonksiyonları, zamanlayıcıyı ve tetikleyicileri bu hesapla çalışacak biçimde yayınlamak |
+| `roles/iam.serviceAccountUser` | App Engine varsayılan hesabı | Firebase CLI'nin her Functions yayınından önce yaptığı zorunlu ön denetim |
+| `roles/storage.bucketViewer` | varsayılan bucket | Storage tetikleyicisi için bucket'ın bölgesini okumak |
+
+Yayın hesabı yeni bir secret'a erişim veremez. Bir fonksiyona yeni secret
+eklediğinizde ilk yayını yerelden yapın (aşağıdaki yedek yol); sonraki yayınlar
+yine kendiliğinden çalışır.
+
+GitHub tarafında `production` ortamı yalnızca `master` dalından kullanılabilir ve
+şunları tutar:
+
+- Secret'lar: `FIREBASE_PROJECT_ID`, `ACKARACA_STORAGE_BUCKET`,
+  `ACKARACA_ADMIN_EMAIL`, `GCP_WORKLOAD_IDENTITY_PROVIDER`,
+  `GCP_DEPLOY_SERVICE_ACCOUNT`
+- Variable'lar: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
   `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`,
   `VITE_FIREBASE_APPCHECK_SITE_KEY`, `SITE_REBUILD_PROVIDER`,
   `SITE_REBUILD_WEBHOOK_HOST`
-- Deploy hesabına geniş Firebase Admin yetkisi vermeyin. Sahip kontrolü için
-  `roles/firebaseauth.viewer` ve `systemPolicies/owner-access` için dar bir
-  Firestore okuma izni yeter.
 
-Studio'dan GitHub'a gönderilen rebuild isteği için Functions tarafında
-`SITE_REBUILD_PROVIDER=github`, `SITE_REBUILD_WEBHOOK_HOST=api.github.com`, bu
-depoya `repository_dispatch` gönderebilen bir `SITE_REBUILD_WEBHOOK_TOKEN` ve
-`https://api.github.com/repos/<sahip>/<depo>/dispatches` adresi gerekir.
+Workflow bu değerlerden web derlemesinin `.env` dosyasını ve Functions'ın
+`functions/.env.<proje>` dosyasını üretir; biri eksikse yayın başlamadan durur.
+Functions secret'ları (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY` ve diğerleri)
+GitHub'a taşınmaz, Secret Manager'da kalır.
+
+### Yedek yol: yerelden yayın
+
+Yalnızca workflow çalışmadığında kullanın. Güncel `master` üzerinde:
+
+```bash
+npm ci && npm ci --prefix functions
+npm run build
+npx firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting --project <proje> --non-interactive
+```
+
+Bunun için yerelde `.env` ve `functions/.env.<proje>` dosyaları gerekir. Canlı
+sitenin her zaman `master` ile aynı olması için başka bir daldan yayınlamayın.
+
+### Studio'dan yeniden derleme
+
+Studio'da kaydedilen içerik için ayrı bir akış tasarlandı:
+[`production-deploy.yml`](.github/workflows/production-deploy.yml), Functions'ın
+gönderdiği `site-rebuild` olayıyla `npm run deploy:production` çalıştırır. Bu
+komut içeriği Firestore'dan alıp siteyi derler, medya erişim listesini önce eski
+ve yeni dosyaların birleşimine açar, Firebase kaynaklarını yayınlar ve yalnızca
+hepsi başarılı olursa listeyi yeni sürüme daraltır. Bir adım başarısız olursa
+eski sitenin görselleri erişilebilir kalır. Aynı `production` ortamını ve aynı
+yayın sırasını kullanır.
+
+Bu akış henüz devrede değildir: rebuild isteğini GitHub'a gönderen ayarlar
+yapılmadı ve yayın hesabında bu komutun ek olarak istediği yetkiler yok. Devreye
+almak için gerekenler:
+
+- Functions tarafında `SITE_REBUILD_PROVIDER=github`,
+  `SITE_REBUILD_WEBHOOK_HOST=api.github.com`, bu depoya `repository_dispatch`
+  gönderebilen bir `SITE_REBUILD_WEBHOOK_TOKEN` ve
+  `https://api.github.com/repos/<sahip>/<depo>/dispatches` adresi.
+- Yayın hesabına sahip kontrolü için `roles/firebaseauth.viewer` ve
+  `systemPolicies/owner-access` için dar bir Firestore okuma izni. Geniş Firebase
+  Admin yetkisi vermeyin.
 
 Workflow elle revizyon numarası kabul etmez. Revizyon ve istek kimliği yalnızca
-sunucudaki kuyruktan gelir. Üretim projesi, bucket ve secret'lar bu depoda
-olmadığı için yerelde yapılan doğrulama canlı bir deploy yapmaz.
+sunucudaki kuyruktan gelir.
 
 ### Eski production'dan geçiş
 
