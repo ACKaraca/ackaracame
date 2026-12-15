@@ -5,6 +5,7 @@ import {
   cardsForUnit,
   currentStreak,
   diffWords,
+  plannedUnits,
   recordsForCheck,
   reviewCard,
   unitSchema,
@@ -144,5 +145,22 @@ describe('conversation transcript', () => {
       { who: 'lena', text: 'Prima!' },
       { who: 'me', text: 'Danke.' },
     ]);
+  });
+});
+
+describe('plan position', () => {
+  const plan = { start: '2026-12-08', days: 21 };
+
+  it('counts one unit a day and none on the weekly review day', () => {
+    expect(plannedUnits(plan, '2026-12-08')).toBe(1);
+    expect(plannedUnits(plan, '2026-12-13')).toBe(6);
+    expect(plannedUnits(plan, '2026-12-14')).toBe(6);
+    expect(plannedUnits(plan, '2026-12-15')).toBe(7);
+    expect(plannedUnits(plan, '2026-12-28')).toBe(18);
+  });
+
+  it('is unknown outside the dates of the volume', () => {
+    expect(plannedUnits(plan, '2026-12-07')).toBeNull();
+    expect(plannedUnits(plan, '2026-12-29')).toBeNull();
   });
 });

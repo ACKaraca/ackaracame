@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
 import {
+  addDays,
   cardsForUnit,
+  currentStreak,
   dateKey,
   formatMinutes,
   unitSchema,
@@ -31,6 +33,10 @@ const useHashView = () => {
   }, []);
   return view;
 };
+
+const weekday = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', timeZone: 'UTC' });
+// A bar is full at three hours, about one day of the plan.
+const FULL_DAY_MINUTES = 180;
 
 const clock = (ms: number) => {
   const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -80,6 +86,11 @@ export default function OwnerApp({ backend, onExit }: { backend: OwnerBackend; o
   const today = dateKey();
   const todayMinutes = data.days.find((day) => day.date === today)?.minutes ?? 0;
   const dueCount = data.cards.filter((card) => card.dueAt <= new Date(now).toISOString()).length;
+  const streak = currentStreak(data.days, today);
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(today, index - 6);
+    return { date, minutes: data.days.find((day) => day.date === date)?.minutes ?? 0 };
+  });
 
   const toggleTimer = () => {
     if (!timerStart) {
@@ -156,11 +167,12 @@ export default function OwnerApp({ backend, onExit }: { backend: OwnerBackend; o
   if (unit && view === 'konus') return sub('Konuş', <Speaking key={unit.id} unit={unit} backend={backend} />);
 
   return (
-    <div className="almanca-owner">
+    <div className="almanca-owner almanca-home">
       {error ? <p className="almanca-error" role="alert">{error}</p> : null}
 
       {unit ? (
         <>
+          <div className="almanca-now">
           <label className="almanca-unit">
             <span className="sr-only">Ünite</span>
             <select value={unit.id} onChange={(event) => setUnitId(event.target.value)}>
@@ -182,15 +194,25 @@ export default function OwnerApp({ backend, onExit }: { backend: OwnerBackend; o
               Üniteyi başlat
             </button>
           )}
-          <p className="almanca-note">Bugün {formatMinutes(todayMinutes)}</p>
+          <ol className="almanca-week" aria-label="Son 7 gün">
+            {week.map((day) => (
+              <li key={day.date} data-today={day.date === today || undefined}>
+                <b style={{ height: `${Math.min(100, (day.minutes / FULL_DAY_MINUTES) * 100)}%` }} />
+                <span>{weekday.format(new Date(`${day.date}T00:00:00Z`))}</span>
+                <span className="sr-only">{formatMinutes(day.minutes)}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="almanca-note">Bugün {formatMinutes(todayMinutes)}{streak > 1 ? `, ${streak} gün üst üste` : ''}</p>
+          </div>
 
           <nav className="almanca-menu" aria-label="Çalışma">
-            <a href="#foto">Fotoğraf kontrolü</a>
-            <a href="#dikte">Dinle / dikte</a>
-            <a href="#konus">Konuş</a>
-            <a href="#sohbet">Sohbet</a>
-            <a href="#kelime">Kelime tekrarı<span>{dueCount || ''}</span></a>
-            <a href="#hata">Hata defteri<span>{data.errors.length || ''}</span></a>
+            <a href="#foto">Fotoğraf kontrolü<span>{unit.exercises.length + unit.writing.length} alıştırma</span></a>
+            <a href="#dikte">Dinle / dikte<span>{unit.audio.length} ses</span></a>
+            <a href="#konus">Konuş<span>{unit.speaking.length} görev</span></a>
+            <a href="#sohbet">Sohbet<span>{data.chats.length ? `${data.chats.length} kayıt` : 'Lena ile'}</span></a>
+            <a href="#kelime" data-due={dueCount > 0 || undefined}>Kelime tekrarı<span>{dueCount ? `${dueCount} kart bekliyor` : 'bekleyen yok'}</span></a>
+            <a href="#hata">Hata defteri<span>{data.errors.length} hata</span></a>
           </nav>
         </>
       ) : (

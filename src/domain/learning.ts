@@ -249,6 +249,12 @@ export const currentStreak = (days: readonly { date: string; minutes: number }[]
   return streak;
 };
 
+/** Units the plan expects finished by the end of `today`; null outside the volume's dates. */
+export const plannedUnits = (plan: { start: string; days: number }, today: string) => {
+  const day = daysBetween(plan.start, today) + 1;
+  return day < 1 || day > plan.days ? null : unitNumberForDay(day);
+};
+
 export type UnitState = 'done' | 'started' | 'todo';
 
 /** One entry per unit of each volume, in book order. */

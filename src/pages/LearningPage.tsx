@@ -9,6 +9,8 @@ import {
   dateKey,
   daysBetween,
   formatMinutes,
+  plannedUnits,
+  unitsInVolume,
   volumeProgress,
   type PublicLearning,
 } from '../domain/learning';
@@ -31,6 +33,8 @@ const copy = {
     pending: <>Dil belgesine <em>geri sayım</em>.</>,
     intro: 'Sıfırdan C1 Almanca. Belgenin son günü 30 Nisan 2027; sınav hedefi mart ortası.',
     book: 'Kitap',
+    units: 'ünite bitti',
+    today: 'bugün',
     volume: 'Cilt',
     days: 'Günler',
     streak: (count: number) => `${count} gün üst üste`,
@@ -51,6 +55,8 @@ const copy = {
     pending: <>Counting down to the <em>language certificate</em>.</>,
     intro: 'German from zero to C1. The certificate is due 30 April 2027; the exam target is mid-March.',
     book: 'Book',
+    units: 'units done',
+    today: 'today',
     volume: 'Volume',
     days: 'Days',
     streak: (count: number) => `${count}-day streak`,
@@ -73,6 +79,7 @@ const readOwnerAsked = () => (LOCAL_DEV
   : window.sessionStorage.getItem(OWNER_FLAG) === '1' || isRemembered());
 
 const level = (minutes: number) => (minutes <= 0 ? 0 : minutes < 60 ? 1 : minutes < 180 ? 2 : minutes < 300 ? 3 : 4);
+const TOTAL_UNITS = VOLUMES.reduce((sum, volume) => sum + unitsInVolume(volume.days), 0);
 
 export default function LearningPage() {
   const { locale } = useAppPreferences();
@@ -132,24 +139,33 @@ export default function LearningPage() {
 
         <section aria-labelledby="almanca-book">
           <h2 id="almanca-book">{t.book}</h2>
-          <ul className="almanca-volumes">
-            {volumeProgress(data.units).map((volume) => {
-              const done = volume.units.filter((state) => state === 'done').length;
-              return (
-                <li key={volume.volume}>
-                  <span className="almanca-volumes__name">{t.volume} {volume.volume}<i>{volume.level}</i></span>
-                  <span className="almanca-volumes__bar" role="img" aria-label={`${t.volume} ${volume.volume}: ${done}/${volume.units.length}`}>
-                    {volume.units.map((state, index) => <b key={index} data-state={state} />)}
-                  </span>
-                  <span className="almanca-volumes__count">{done}/{volume.units.length}</span>
-                </li>
-              );
-            })}
-          </ul>
+          <div>
+            <p className="almanca-figures">
+              <strong>{data.units.filter((unit) => unit.done).length}/{TOTAL_UNITS}</strong>
+              <span>{t.units}</span>
+            </p>
+            {/* One ruler for the whole book: a tick per unit, a segment per volume. */}
+            <ol className="almanca-ruler">
+              {volumeProgress(data.units).map((volume) => {
+                const done = volume.units.filter((state) => state === 'done').length;
+                const planned = today ? plannedUnits(volume, today) : null;
+                return (
+                  <li key={volume.volume} style={{ flexGrow: volume.units.length }}>
+                    <span className="almanca-ruler__ticks" role="img" aria-label={`${t.volume} ${volume.volume}: ${done}/${volume.units.length}`}>
+                      {volume.units.map((state, index) => <b key={index} data-state={state} />)}
+                      {planned === null ? null : <i style={{ left: `${(planned / volume.units.length) * 100}%` }}>{t.today}</i>}
+                    </span>
+                    <span className="almanca-ruler__label">{volume.level}<small>{done}/{volume.units.length}</small></span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
         </section>
 
         <section aria-labelledby="almanca-days">
           <h2 id="almanca-days">{t.days}</h2>
+          <div className="almanca-days">
           <p className="almanca-figures">
             <strong>{t.streak(streak)}</strong>
             <span>{formatMinutes(totalMinutes)} {t.total}</span>
@@ -177,15 +193,19 @@ export default function LearningPage() {
               </div>
             ))}
           </div>
+          </div>
         </section>
 
         {data.writings.length ? (
           <section aria-labelledby="almanca-writings">
             <h2 id="almanca-writings">{t.writings}</h2>
+            <div className="almanca-writings">
             {data.writings.map((writing) => (
               <article key={writing.id} className="almanca-writing">
-                <p className="almanca-writing__task">{writing.prompt}</p>
-                <p className="almanca-german" lang="de">{writing.transcript}</p>
+                <div>
+                  <p className="almanca-writing__task">{writing.prompt}</p>
+                  <p className="almanca-german" lang="de">{writing.transcript}</p>
+                </div>
                 {writing.corrections.length ? (
                   <ul className="almanca-corrections">
                     {writing.corrections.map((item, index) => (
@@ -198,6 +218,7 @@ export default function LearningPage() {
                 ) : null}
               </article>
             ))}
+            </div>
           </section>
         ) : null}
 
@@ -208,7 +229,7 @@ export default function LearningPage() {
               {data.chats.map((chat, index) => (
                 <li key={index}>
                   <small>{dayLabel.format(new Date(`${chat.date}T00:00:00Z`))}, {t.minutes(chat.minutes)}</small>
-                  {chat.note}
+                  <span>{chat.note}</span>
                 </li>
               ))}
             </ul>
