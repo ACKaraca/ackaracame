@@ -406,6 +406,9 @@ including for the admin.
 
 ### Garbage collection
 
+The same nightly run first deletes contact messages and audit records older than one
+year (`record-retention.js`); the privacy page states that period.
+
 `collectOrphanedMedia` runs daily at 03:17 Europe/Berlin. It deletes staging
 objects older than 48 hours and promoted objects older than 30 days, only if all of
 these still hold right before a generation-preconditioned delete:
