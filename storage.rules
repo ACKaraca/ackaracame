@@ -18,6 +18,8 @@ service firebase.storage {
         && ('firebase' in request.auth.token)
         && ('sign_in_second_factor' in request.auth.token.firebase)
         && request.auth.token.firebase.sign_in_second_factor == 'totp'
+        // Same seven days as the remembered sign-in (MAX_SESSION_MS in src/lib/firebase/remember.ts).
+        && request.time < timestamp.value(request.auth.token.auth_time * 1000) + duration.value(7, 'd')
         && isConfiguredOwner();
     }
 

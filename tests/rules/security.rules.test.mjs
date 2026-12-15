@@ -19,8 +19,12 @@ const localized = (tr, en = tr) => ({ tr, en });
 const fixedTimestamp = () => firebase.firestore.Timestamp.fromMillis(1_700_000_000_000);
 const serverTimestamp = () => firebase.firestore.FieldValue.serverTimestamp();
 
+// The emulator's mock tokens default to a sign-in time of 0, which the owner session limit rejects.
+const signedInNow = () => Math.floor(Date.now() / 1000);
+
 const adminContext = () => testEnv.authenticatedContext(ADMIN_UID, {
   admin: true,
+  auth_time: signedInNow(),
   email: ADMIN_EMAIL,
   email_verified: true,
   firebase: {
@@ -32,6 +36,7 @@ const adminContext = () => testEnv.authenticatedContext(ADMIN_UID, {
 
 const wrongUidAdminContext = () => testEnv.authenticatedContext('wrong-admin', {
   admin: true,
+  auth_time: signedInNow(),
   email: ADMIN_EMAIL,
   email_verified: true,
   firebase: {
@@ -43,6 +48,7 @@ const wrongUidAdminContext = () => testEnv.authenticatedContext('wrong-admin', {
 
 const wrongEmailAdminContext = () => testEnv.authenticatedContext(ADMIN_UID, {
   admin: true,
+  auth_time: signedInNow(),
   email: 'wrong-admin@example.com',
   email_verified: true,
   firebase: {
@@ -52,8 +58,34 @@ const wrongEmailAdminContext = () => testEnv.authenticatedContext(ADMIN_UID, {
   }
 });
 
+// Signed in eight days ago: past the seven-day owner session limit.
+const staleAdminContext = () => testEnv.authenticatedContext(ADMIN_UID, {
+  admin: true,
+  email: ADMIN_EMAIL,
+  email_verified: true,
+  auth_time: Math.floor(Date.now() / 1000) - 8 * 24 * 60 * 60,
+  firebase: {
+    sign_in_provider: 'password',
+    identities: { email: ['admin@example.com'] },
+    sign_in_second_factor: 'totp'
+  }
+});
+
+const unverifiedAdminContext = () => testEnv.authenticatedContext(ADMIN_UID, {
+  admin: true,
+  auth_time: signedInNow(),
+  email: ADMIN_EMAIL,
+  email_verified: false,
+  firebase: {
+    sign_in_provider: 'password',
+    identities: { email: ['admin@example.com'] },
+    sign_in_second_factor: 'totp'
+  }
+});
+
 const adminWithoutMfaContext = () => testEnv.authenticatedContext(ADMIN_UID, {
   admin: true,
+  auth_time: signedInNow(),
   email: 'admin@example.com',
   email_verified: true,
   firebase: {
@@ -270,6 +302,13 @@ describe('Firestore administrator boundary', () => {
     await assertFails(
       adminWithoutMfaContext().firestore().doc('projects/blocked-write').set(payload)
     );
+    await assertFails(
+      staleAdminContext().firestore().doc('projects/blocked-write').set(payload)
+    );
+    await assertFails(
+      unverifiedAdminContext().firestore().doc('projects/blocked-write').set(payload)
+    );
+    await assertFails(staleAdminContext().firestore().doc('projects/blocked-write').get());
   });
 
   test('a valid-looking admin claim is denied unless UID and email match the owner policy', async () => {
@@ -499,6 +538,12 @@ describe('Storage staging boundary', () => {
     );
     await assertFails(
       adminWithoutMfaContext().storage().ref(`admin-media/${ADMIN_UID}/no-mfa.png`).put(
+        IMAGE_BYTES,
+        metadata
+      )
+    );
+    await assertFails(
+      staleAdminContext().storage().ref(`admin-media/${ADMIN_UID}/stale.png`).put(
         IMAGE_BYTES,
         metadata
       )

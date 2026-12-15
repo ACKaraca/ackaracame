@@ -14,26 +14,28 @@ service cloud.firestore {
         && owner.email == request.auth.token.email;
     }
 
+    // Map.get with a default reads a claim that may be missing in one step. Project saves
+    // run close to the 1000-expression limit of a request, so this check is kept short.
     function isAdmin() {
-      return isSignedIn()
-        && ('admin' in request.auth.token)
-        && request.auth.token.admin == true
-        && ('email_verified' in request.auth.token)
-        && request.auth.token.email_verified == true
-        && ('firebase' in request.auth.token)
-        && ('sign_in_second_factor' in request.auth.token.firebase)
-        && request.auth.token.firebase.sign_in_second_factor == 'totp'
+      return request.auth != null
+        && request.auth.token.get('admin', false) == true
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get(['firebase', 'sign_in_second_factor'], '') == 'totp'
+        // Same seven days as the remembered sign-in (MAX_SESSION_MS in src/lib/firebase/remember.ts).
+        && request.time.toMillis() < request.auth.token.get('auth_time', 0) * 1000 + 604800000
         && isConfiguredOwner();
+    }
+
+    // Split in two so the lease document is read once: project saves run close to the
+    // 1000-expression limit of a single request.
+    function mediaMutationLeaseOver(mutation) {
+      return mutation.status != 'running'
+        || (mutation.leaseExpiresAt is timestamp && mutation.leaseExpiresAt <= request.time);
     }
 
     function mediaMutationAvailable() {
       let mutationPath = /databases/$(database)/documents/systemOperations/media-mutation;
-      return !exists(mutationPath)
-        || get(mutationPath).data.status != 'running'
-        || (
-          get(mutationPath).data.leaseExpiresAt is timestamp
-          && get(mutationPath).data.leaseExpiresAt <= request.time
-        );
+      return !exists(mutationPath) || mediaMutationLeaseOver(get(mutationPath).data);
     }
 
     function validState(value) {
