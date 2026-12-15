@@ -16,6 +16,7 @@ const projection: PublicLearning = {
     corrections: [{ wrong: 'aus die Türkei', correct: 'aus der Türkei', category: 'edat', note: '"aus" Dativ ister.' }],
     createdAt: '2026-12-08T10:00:00.000Z',
   }],
+  chats: [{ date: '2026-12-10', minutes: 7, note: 'Kafede sipariş verme çalışıldı.' }],
 };
 
 vi.mock('../lib/learning/backend', () => ({
@@ -37,8 +38,11 @@ describe('LearningPage', () => {
     expect(screen.getByText('1 sa 35 dk toplam')).toBeInTheDocument();
     expect(screen.getByText('Ich komme aus die Türkei.')).toBeInTheDocument();
     expect(screen.getByText('aus der Türkei')).toBeInTheDocument();
+    expect(screen.getByText('Kafede sipariş verme çalışıldı.').closest('li')).toHaveTextContent('10 Aralık, 7 dk');
+    expect(screen.getByText('1/84')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sahip girişi' })).toBeInTheDocument();
     expect(screen.queryByText('Çalışmayı başlat')).not.toBeInTheDocument();
     expect(screen.queryByText('Hata defteri')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sohbeti başlat')).not.toBeInTheDocument();
   });
 });

@@ -72,7 +72,7 @@ import {
   validateSeedCommand
 } from './validation.js';
 import { projectPublicLearning, validatePhotoCheck, validateSpeech } from './learning-validation.js';
-import { AiProviderError, checkPhotos, speechFeedback, synthesizeSpeech } from './learning-ai.js';
+import { AiProviderError, chatSummary, checkPhotos, liveToken, speechFeedback, synthesizeSpeech } from './learning-ai.js';
 import { getRequestIp, rateLimitSubject } from './request-ip.js';
 import { isOwnerSessionFresh } from './auth-config.js';
 
@@ -1919,13 +1919,18 @@ export const getPublicLearningTrack = onCall({
       max: MAX_LEARNING_LOOKUPS_PER_IP
     });
     const track = db.doc(LEARNING_PATH);
-    const [units, days, checks] = await Promise.all([
+    const [units, days, checks, chats] = await Promise.all([
       track.collection('units').select('id', 'startedAt', 'completedAt').get(),
       track.collection('days').get(),
-      track.collection('checks').where('isPublic', '==', true).get()
+      track.collection('checks').where('isPublic', '==', true).get(),
+      // The transcript and the owner's summary are never read here.
+      track.collection('chats').where('isPublic', '==', true).select('isPublic', 'date', 'minutes', 'note', 'createdAt').get()
     ]);
     const rows = (snapshot) => snapshot.docs.map((doc) => doc.data());
-    return { ok: true, ...projectPublicLearning({ units: rows(units), days: rows(days), checks: rows(checks) }) };
+    return {
+      ok: true,
+      ...projectPublicLearning({ units: rows(units), days: rows(days), checks: rows(checks), chats: rows(chats) })
+    };
   } catch (error) {
     if (error instanceof HttpsError) throw error;
     console.error('Public learning projection failed.', { code: error?.code || 'unknown' });
@@ -1992,7 +1997,8 @@ export const learningSpeech = onCall({
   maxInstances: 3
 }, (request) => runLearningAi(request, validateSpeech, (input) => {
   const apiKey = geminiApiKey.value()?.trim();
-  return input.action === 'tts'
-    ? synthesizeSpeech({ text: input.text, apiKey })
-    : speechFeedback({ input, apiKey });
+  if (input.action === 'tts') return synthesizeSpeech({ text: input.text, apiKey });
+  if (input.action === 'liveToken') return liveToken({ mode: input.mode, apiKey });
+  if (input.action === 'chatSummary') return chatSummary({ input, apiKey });
+  return speechFeedback({ input, apiKey });
 }));

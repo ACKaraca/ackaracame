@@ -101,7 +101,34 @@ export interface Check {
 }
 export interface StudyDay { id: string; date: string; minutes: number }
 
-export interface OwnerData { units: StoredUnit[]; cards: Card[]; errors: ErrorEntry[]; checks: Check[]; days: StudyDay[] }
+/** Hold-to-talk, or an open microphone where the provider detects the end of a turn. */
+export type ChatMode = 'push' | 'open';
+export interface ChatTurn { who: 'me' | 'lena'; text: string }
+/** One spoken conversation. Visitors get date, minutes and note only, and only while isPublic. */
+export interface Chat {
+  id: string;
+  date: string;
+  minutes: number;
+  /** One or two sentences for visitors. */
+  note: string;
+  /** For the owner: what was covered and what to repeat. */
+  summary: string;
+  points: string[];
+  turns: ChatTurn[];
+  /** Storage path of the recording, or '' when the browser could not record. */
+  audio: string;
+  isPublic: boolean;
+  createdAt: string;
+}
+
+export interface OwnerData {
+  units: StoredUnit[];
+  cards: Card[];
+  errors: ErrorEntry[];
+  checks: Check[];
+  days: StudyDay[];
+  chats: Chat[];
+}
 export type Kind = keyof OwnerData;
 
 const correctionSchema = z.object({
@@ -121,6 +148,21 @@ export type CheckResult = z.output<typeof checkResultSchema>;
 export const speechFeedbackSchema = z.object({ transcript: z.string(), notes: z.array(z.string()), improved: z.string() });
 export type SpeechFeedback = z.output<typeof speechFeedbackSchema>;
 
+export const liveTokenSchema = z.object({ token: z.string().min(1), model: z.string().min(1), maxMinutes: z.number().int().min(1).max(60) });
+export type LiveToken = z.output<typeof liveTokenSchema>;
+
+export const chatSummarySchema = z.object({ note: z.string(), summary: z.string(), points: z.array(z.string()) });
+export type ChatSummary = z.output<typeof chatSummarySchema>;
+
+/** Speech recognition delivers a turn in fragments; consecutive fragments of one speaker are one turn. */
+export const appendTurn = (turns: readonly ChatTurn[], who: ChatTurn['who'], fragment: string): ChatTurn[] => {
+  if (!fragment) return [...turns];
+  const last = turns.at(-1);
+  return last?.who === who
+    ? [...turns.slice(0, -1), { who, text: last.text + fragment }]
+    : [...turns, { who, text: fragment.trimStart() }];
+};
+
 /** What visitors get. Mirrors projectPublicLearning in functions/learning-validation.js. */
 export const publicLearningSchema = z.object({
   units: z.array(z.object({ id: z.string(), done: z.boolean() })),
@@ -133,6 +175,8 @@ export const publicLearningSchema = z.object({
     corrections: z.array(correctionSchema),
     createdAt: z.string(),
   })),
+  // Absent from a Functions release older than the page.
+  chats: z.array(z.object({ date: z.string(), minutes: z.number(), note: z.string() })).default([]),
 });
 export type PublicLearning = z.output<typeof publicLearningSchema>;
 
@@ -203,6 +247,12 @@ export const currentStreak = (days: readonly { date: string; minutes: number }[]
     cursor = addDays(cursor, -1);
   }
   return streak;
+};
+
+/** Units the plan expects finished by the end of `today`; null outside the volume's dates. */
+export const plannedUnits = (plan: { start: string; days: number }, today: string) => {
+  const day = daysBetween(plan.start, today) + 1;
+  return day < 1 || day > plan.days ? null : unitNumberForDay(day);
 };
 
 export type UnitState = 'done' | 'started' | 'todo';

@@ -4,8 +4,10 @@ import example from '../../../docs/almanca-ornek-unite.json';
 import {
   addDays,
   cardsForUnit,
+  chatSummarySchema,
   checkResultSchema,
   dateKey,
+  liveTokenSchema,
   publicLearningSchema,
   recordsForCheck,
   speechFeedbackSchema,
@@ -16,7 +18,9 @@ import {
 } from '../../domain/learning';
 import type { OwnerBackend } from './backend';
 
-const KEY = 'almanca-dev-store-v2';
+const KEY = 'almanca-dev-store-v3';
+// Recordings live for the page only; the dev store has nowhere to keep audio.
+const recordings = new Map<string, string>();
 
 const seed = (): OwnerData => {
   const now = new Date().toISOString();
@@ -51,6 +55,22 @@ const seed = (): OwnerData => {
       const date = addDays(today, index - 3);
       return { id: date, date, minutes };
     }),
+    chats: [{
+      id: 'sdev1',
+      date: today,
+      minutes: 6,
+      note: 'Kafede sipariş verme diyaloğu çalışıldı.',
+      summary: 'Kafede sipariş verdin. "Ich möchte" kalıbı oturdu; belirsiz artikelin Akkusativ hâlini tekrar et.',
+      points: ['ein Kaffee → einen Kaffee: "möchten" Akkusativ ister, der → einen.'],
+      turns: [
+        { who: 'lena', text: 'Merhaba! Bugün kafede sipariş verelim. Was möchtest du trinken?' },
+        { who: 'me', text: 'Ich möchte ein Kaffee, bitte.' },
+        { who: 'lena', text: 'Çok iyi. Doğrusu: Ich möchte einen Kaffee. Tekrar eder misin?' },
+      ],
+      audio: '',
+      isPublic: true,
+      createdAt: now,
+    }],
   };
 };
 
@@ -83,4 +103,15 @@ export const createOwnerBackend = async (): Promise<OwnerBackend> => ({
   checkPhotos: async (input) => checkResultSchema.parse(await post('check', input)),
   speechFeedback: async (input) => speechFeedbackSchema.parse(await post('speech', { action: 'feedback', ...input })),
   synthesize: async (text) => String((await post('speech', { action: 'tts', text }) as { audioBase64?: string }).audioBase64),
+  liveToken: async (mode) => liveTokenSchema.parse(await post('speech', { action: 'liveToken', mode })),
+  chatSummary: async (input) => chatSummarySchema.parse(await post('speech', { action: 'chatSummary', ...input })),
+  saveRecording: async (id, audio) => {
+    recordings.set(id, URL.createObjectURL(audio));
+    return id;
+  },
+  recordingUrl: async (stored) => {
+    const url = recordings.get(stored);
+    if (!url) throw new Error('Yerel kayıt sayfa yenilenince silinir.');
+    return url;
+  },
 });
