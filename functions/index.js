@@ -73,7 +73,8 @@ import {
 } from './validation.js';
 import { projectPublicLearning, validatePhotoCheck, validateSpeech } from './learning-validation.js';
 import { AiProviderError, chatSummary, checkPhotos, liveToken, speechFeedback, synthesizeSpeech } from './learning-ai.js';
-import { getRequestIp } from './request-ip.js';
+import { getRequestIp, rateLimitSubject } from './request-ip.js';
+import { isOwnerSessionFresh } from './auth-config.js';
 
 initializeApp();
 
@@ -104,6 +105,8 @@ const PAFTA_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const MAX_PAFTA_LOOKUPS_PER_IP = 30;
 const MAX_LEARNING_LOOKUPS_PER_IP = 60;
 const MAX_LEARNING_AI_CALLS_PER_HOUR = 120;
+// A day of heavy study stays far below this; it only caps what a stolen owner session can spend.
+const MAX_LEARNING_AI_CALLS_PER_DAY = 500;
 const LEARNING_PATH = 'learning/almanca';
 const SEED_LEASE_MS = 10 * 60 * 1000;
 const SEED_MIGRATION_PATH = 'systemMigrations/content-seed-v2';
@@ -159,6 +162,7 @@ const assertVerifiedAdmin = async (request) => {
     || token?.admin !== true
     || token?.email_verified !== true
     || token?.firebase?.sign_in_second_factor !== 'totp'
+    || !isOwnerSessionFresh(token?.auth_time)
     || !isAllowedAdminAccountEmail(configuredAdminEmail.value(), candidateEmail)
   ) {
     throw denied();
@@ -358,7 +362,7 @@ const consumeRateLimit = async ({ prefix, subject, windowMs, max }) => {
 
 const consumePaftaLookupRateLimit = (request) => consumeRateLimit({
   prefix: 'pafta-ip',
-  subject: getRequestIp(request),
+  subject: rateLimitSubject(getRequestIp(request)),
   windowMs: PAFTA_RATE_LIMIT_WINDOW_MS,
   max: MAX_PAFTA_LOOKUPS_PER_IP
 });
@@ -1006,7 +1010,7 @@ export const submitInquiry = onCall({
   const nowMs = Date.now();
   const windowStartMs = Math.floor(nowMs / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS;
   const bucket = String(windowStartMs);
-  const ipFingerprint = hmac(salt, getRequestIp(request));
+  const ipFingerprint = hmac(salt, rateLimitSubject(getRequestIp(request)));
   const emailFingerprint = hmac(salt, inquiry.email);
   const ipLimitRef = db.collection('rateLimits').doc(`inquiry-ip-${bucket}-${ipFingerprint}`);
   const emailLimitRef = db.collection('rateLimits').doc(`inquiry-email-${bucket}-${emailFingerprint}`);
@@ -1910,7 +1914,7 @@ export const getPublicLearningTrack = onCall({
   try {
     await consumeRateLimit({
       prefix: 'learning-ip',
-      subject: getRequestIp(request),
+      subject: rateLimitSubject(getRequestIp(request)),
       windowMs: PAFTA_RATE_LIMIT_WINDOW_MS,
       max: MAX_LEARNING_LOOKUPS_PER_IP
     });
@@ -1946,6 +1950,12 @@ const runLearningAi = async (request, validate, run) => {
     throw toHttpsValidationError(error);
   }
   try {
+    await consumeRateLimit({
+      prefix: 'learning-ai-day',
+      subject: actor.uid,
+      windowMs: 24 * RATE_LIMIT_WINDOW_MS,
+      max: MAX_LEARNING_AI_CALLS_PER_DAY
+    });
     await consumeRateLimit({
       prefix: 'learning-ai',
       subject: actor.uid,

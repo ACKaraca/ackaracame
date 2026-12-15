@@ -66,7 +66,7 @@ export const Guide = () => (
 
     <h2>Sınırlar</h2>
     <ul className="almanca-notes">
-      <li>Fotoğraf kontrolü, konuşma, seslendirme ve sohbet toplamda saatte 120 kez çalışır.</li>
+      <li>Fotoğraf kontrolü, konuşma, seslendirme ve sohbet toplamda saatte 120, günde 500 kez çalışır.</li>
       <li>Fotoğraflar ve <strong>Konuş</strong> kayıtları saklanmaz; yalnız sonuçları kaydedilir. Sohbet kayıtları saklanır ve yalnız sana açıktır.</li>
       <li>Giriş bu cihazda 7 gün açık kalır; sayfa doğrudan sahip ekranıyla açılır. <strong>Çıkış</strong> hemen kapatır. Aynı cihazda Studio da bu süre boyunca giriş istemez.</li>
     </ul>

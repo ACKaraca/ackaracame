@@ -66,5 +66,5 @@ Kelimelerin, hata defterin, başlamadığın üniteler, yayımlamadığın yazı
 
 - **Yeniden yükleme:** Aynı `id` ile tekrar yüklenen dosya ünitenin içeriğini günceller; başlatılma ve bitirilme durumu korunur. Ancak başlamış bir üniteye sonradan eklenen kelimeler karta dönüşmez.
 - **Kayıtlar:** Fotoğraflar ve **Konuş** kayıtları saklanmaz; yalnız sonuçları kaydedilir. Sohbet kayıtları Storage'da saklanır ve yalnız sana açıktır (10 dakikası yaklaşık 2 MB). Seslendirilen satırlar o cihazda önbelleğe alınır.
-- **Sınır:** Yapay zekâ çağrıları (fotoğraf kontrolü, konuşma, seslendirme, sohbet) saatte 120 ile sınırlı.
+- **Sınır:** Yapay zekâ çağrıları (fotoğraf kontrolü, konuşma, seslendirme, sohbet) saatte 120, günde 500 ile sınırlı.
 - **Yerelde deneme:** `npm run dev` çalıştırıp http://localhost:3000/journal/almanca-yolculugu?sahip adresini aç. Veriler yalnız tarayıcında kalır, canlı veritabanına yazılmaz.

@@ -3,7 +3,8 @@ import test from 'node:test';
 import {
   extractClientIpFromForwardedFor,
   getRequestIp,
-  normalizeIp
+  normalizeIp,
+  rateLimitSubject
 } from './request-ip.js';
 
 test('single-IP X-Forwarded-For headers resolve to the normalized client IP', () => {
@@ -157,4 +158,15 @@ test('array-valued X-Forwarded-For headers are parsed from the right', () => {
     extractClientIpFromForwardedFor(['198.51.100.1', '198.51.100.2, 203.0.113.50']),
     '203.0.113.50'
   );
+});
+
+test('IPv6 clients share one rate-limit key per /64 and IPv4 keys stay whole', () => {
+  assert.equal(rateLimitSubject('203.0.113.50'), '203.0.113.50');
+  assert.equal(rateLimitSubject('unknown'), 'unknown');
+  assert.equal(rateLimitSubject('2001:db8:1:2:aaaa:bbbb:cccc:dddd'), '2001:db8:1:2::/64');
+  assert.equal(rateLimitSubject('2001:db8:1:2::1'), '2001:db8:1:2::/64');
+  assert.equal(rateLimitSubject('2001:0db8:0001:0002:0:0:0:9'), '2001:db8:1:2::/64');
+  assert.equal(rateLimitSubject('2001:db8::1'), '2001:db8:0:0::/64');
+  assert.equal(rateLimitSubject('::1'), '0:0:0:0::/64');
+  assert.notEqual(rateLimitSubject('2001:db8:1:3::1'), rateLimitSubject('2001:db8:1:2::1'));
 });

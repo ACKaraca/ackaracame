@@ -37,7 +37,9 @@ test('every admin callable awaits the owner-policy-backed admin check', () => {
   assert.equal((source.match(/await assertVerifiedAdmin\(request\)/gu) || []).length, calls.length);
   const start = source.indexOf('const assertVerifiedAdmin = async');
   assert(start >= 0);
-  assert.match(source.slice(start, source.indexOf('\n};', start)), /db\.doc\(OWNER_POLICY_PATH\)\.get\(\)/u);
+  const check = source.slice(start, source.indexOf('\n};', start));
+  assert.match(check, /db\.doc\(OWNER_POLICY_PATH\)\.get\(\)/u);
+  assert.match(check, /!isOwnerSessionFresh\(token\?\.auth_time\)/u);
 });
 
 test('every function runs as the dedicated least-privilege service account', () => {
@@ -70,8 +72,9 @@ test('the manual rebuild callable delegates to the shared dispatcher', () => {
 
 test('public rate limits do not trust rawRequest.ip directly', () => {
   const source = fs.readFileSync(new URL('./index.js', import.meta.url), 'utf8');
-  assert.match(source, /import \{ getRequestIp \} from '\.\/request-ip\.js';/u);
+  assert.match(source, /import \{ getRequestIp, rateLimitSubject \} from '\.\/request-ip\.js';/u);
   assert.doesNotMatch(source, /rawRequest\??\.ip\b/u);
+  assert.doesNotMatch(source, /[^(]getRequestIp\(request\)/u);
 });
 
 const CALLABLE_EXPORT_NAMES = [

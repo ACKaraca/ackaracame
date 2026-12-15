@@ -174,6 +174,5 @@
    "h": 1114,
    "caption": "1/200 baz maket – çevre ile birlikte"
   }
- ],
- "notes": "Proje adı final paftasında ‘Hep ‘Birlik’te’; ara jüride ‘Birlik’, ara sürümlerde ‘ECO KREŞ’ (8 eco_Reports; sürdürülebilirlik/ürün paftası) başlıkları kullanılmış. Konu, proje föyünden (Mim 211 2023-24 Güz, Şube 3) ‘Çocuk ve Cumhuriyet’ kreş tasarımı olarak doğrulandı; arsa Konyaaltı Pınarbaşı, 4046 ada 2-3 parsel. Yapılaşma alanı/m² beyanı için final paftalarında doğrulanabilir bir toplam yok; föy ‘yaklaşık 1150 m²’ hedefi veriyor, yazmadım. Yazılım: ‘Revit’ dosya adlarından (Architectural-Model, Reports, 3DView assets) çıkarıldı; render motorunun Twinmotion mu Revit/Autodesk Rendering mi olduğu doğrulanamadı – lütfen CV ile teyit edin (kullanılmışsa ‘Revit’ dışındaki araçları ekleyin; paftada düzenleme için Illustrator/Photoshop benzeri bir araç kullanılmış olabilir, kanıt yok). Föy 2 katlı yapı istiyor; final tasarım ayrıca –1. katı (otopark+oditoryum) içeriyor. Final pafta metni ‘Birlik’ kavramını ‘Kommensalizm’ ile ilişkilendiriyor – bilimsel olarak tartışmalı bir terim, metinde kullanmadım. Final pafta ve ara jüri paftaları (teal ‘Birlik’, 8.1 arajür2) farklı yerleşim sürümleri; final kesin sürümdür. Hero ‘tone’ sahne parlaklığı ortalama ~104/255 olduğundan ‘dark’ seçildi, üzerinde yazı için gradyan önerilir. extra_* alanları şema dışı ek seçkidir. Kaynaklarda ‘ECO KREŞ’ alternatif sürümüne ait görseller (8 eco_Reports\\…) kullanılmadı."
+ ]
 }
