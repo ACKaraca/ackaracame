@@ -4,7 +4,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import {
   AiProviderError,
   LEARNING_MODELS,
+  chatSummary,
   checkPhotos,
+  liveToken,
   speechFeedback,
   synthesizeSpeech
 } from './learning-ai.js';
@@ -162,4 +164,58 @@ test('Gemini failures are typed', async () => {
     synthesizeSpeech({ text: 'x', apiKey: 'key', fetchImpl: geminiFetch([]) }),
     { code: 'unavailable' }
   );
+});
+
+test('a live token is single-use, short-lived and locked to the model and the teacher', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+    return { ok: true, status: 200, json: async () => ({ name: 'auth_tokens/abc' }) };
+  };
+  const now = Date.parse('2026-12-15T10:00:00.000Z');
+
+  assert.deepEqual(
+    await liveToken({ mode: 'push', apiKey: 'key', fetchImpl, now }),
+    { token: 'auth_tokens/abc', model: LEARNING_MODELS.live, maxMinutes: 10 }
+  );
+  await liveToken({ mode: 'open', apiKey: 'key', fetchImpl, now });
+
+  const [{ url, headers, body }, open] = calls;
+  assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/auth_tokens');
+  assert.equal(headers['x-goog-api-key'], 'key');
+  assert.equal(body.uses, 1);
+  assert.equal(body.newSessionExpireTime, '2026-12-15T10:01:00.000Z');
+  assert.equal(body.expireTime, '2026-12-15T10:12:00.000Z');
+  const setup = body.bidiGenerateContentSetup;
+  assert.equal(setup.model, `models/${LEARNING_MODELS.live}`);
+  assert.match(setup.systemInstruction.parts[0].text, /Lena/u);
+  assert.deepEqual(setup.inputAudioTranscription, {});
+  assert.deepEqual(setup.outputAudioTranscription, {});
+  // Hold-to-talk turns voice detection off; the open microphone keeps the provider default.
+  assert.equal(setup.realtimeInputConfig.automaticActivityDetection.disabled, true);
+  assert.equal('realtimeInputConfig' in open.body.bidiGenerateContentSetup, false);
+});
+
+test('a live token request fails closed without a key, a token or provider capacity', async () => {
+  const reply = (status, payload) => async () => ({ ok: status === 200, status, json: async () => payload });
+  await assert.rejects(liveToken({ mode: 'open', apiKey: '' }), { code: 'failed-precondition' });
+  await assert.rejects(liveToken({ mode: 'open', apiKey: 'key', fetchImpl: reply(429, {}) }), { code: 'resource-exhausted' });
+  await assert.rejects(liveToken({ mode: 'open', apiKey: 'key', fetchImpl: reply(200, {}) }), { code: 'unavailable' });
+});
+
+test('a conversation summary sends the transcript as text and caps what comes back', async () => {
+  const calls = [];
+  const reply = { note: ' Alışveriş diyaloğu çalışıldı. ', summary: 'Sipariş verme çalışıldı.', points: Array(12).fill('ein Kaffee') };
+  const result = await chatSummary({
+    input: { minutes: 7, turns: [{ who: 'me', text: 'Ich möchte ein Kaffee.' }, { who: 'lena', text: 'einen Kaffee' }] },
+    apiKey: 'key',
+    fetchImpl: geminiFetch([{ type: 'text', text: JSON.stringify(reply) }], calls)
+  });
+
+  assert.deepEqual(result, { note: 'Alışveriş diyaloğu çalışıldı.', summary: reply.summary, points: Array(8).fill('ein Kaffee') });
+  const [{ body }] = calls;
+  assert.equal(body.model, LEARNING_MODELS.listening);
+  assert.equal(body.store, false);
+  assert.equal(body.input[0].text, 'Duration: 7 min\nLearner: Ich möchte ein Kaffee.\nLena: einen Kaffee');
+  assert.deepEqual(Object.keys(body.response_format.schema.properties), ['note', 'summary', 'points']);
 });

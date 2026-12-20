@@ -56,6 +56,18 @@ const devLearningApi = (): Plugin => ({
               ? reply(200, await ai.synthesizeSpeech({ text: input.text, apiKey }))
               : reply(412, { error: 'GEMINI_API_KEY yok; tarayıcı sesi kullanılır.' });
           }
+          if (input.action === 'liveToken') {
+            return apiKey
+              ? reply(200, await ai.liveToken({ mode: input.mode, apiKey }))
+              : reply(412, { error: 'GEMINI_API_KEY yok; canlı sohbet anahtar ister.' });
+          }
+          if (input.action === 'chatSummary') {
+            return reply(200, apiKey ? await ai.chatSummary({ input, apiKey }) : {
+              note: 'Sesli Almanca pratiği yapıldı.',
+              summary: `${SAMPLE_NOTE} Sohbet kaydedildi.`,
+              points: [],
+            });
+          }
           return reply(200, apiKey ? await ai.speechFeedback({ input, apiKey }) : {
             transcript: 'Ich heiße Ahmet. Ich komme aus die Türkei.',
             notes: [SAMPLE_NOTE, '"heiße": ß uzun ve sert bir s sesidir, z gibi okunmaz.', '"aus" Dativ ister: aus der Türkei.'],
