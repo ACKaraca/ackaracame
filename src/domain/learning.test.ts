@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import example from '../../docs/almanca-ornek-unite.json';
 import {
+  appendTurn,
   cardsForUnit,
   currentStreak,
   diffWords,
+  plannedUnits,
   recordsForCheck,
   reviewCard,
   unitSchema,
@@ -128,5 +130,37 @@ describe('dictation diff', () => {
       ['ok:Ich', 'ok:wohne', 'missing:in', 'ok:Istanbul.', 'extra:sehr'],
     );
     expect(states('Hallo', '')).toEqual(['missing:Hallo']);
+  });
+});
+
+describe('conversation transcript', () => {
+  it('joins the fragments of one speaker and starts a new turn when the speaker changes', () => {
+    let turns = appendTurn([], 'me', ' Ich möchte');
+    turns = appendTurn(turns, 'me', ' einen Kaffee.');
+    turns = appendTurn(turns, 'lena', 'Prima!');
+    turns = appendTurn(turns, 'lena', '');
+    turns = appendTurn(turns, 'me', 'Danke.');
+    expect(turns).toEqual([
+      { who: 'me', text: 'Ich möchte einen Kaffee.' },
+      { who: 'lena', text: 'Prima!' },
+      { who: 'me', text: 'Danke.' },
+    ]);
+  });
+});
+
+describe('plan position', () => {
+  const plan = { start: '2026-12-08', days: 21 };
+
+  it('counts one unit a day and none on the weekly review day', () => {
+    expect(plannedUnits(plan, '2026-12-08')).toBe(1);
+    expect(plannedUnits(plan, '2026-12-13')).toBe(6);
+    expect(plannedUnits(plan, '2026-12-14')).toBe(6);
+    expect(plannedUnits(plan, '2026-12-15')).toBe(7);
+    expect(plannedUnits(plan, '2026-12-28')).toBe(18);
+  });
+
+  it('is unknown outside the dates of the volume', () => {
+    expect(plannedUnits(plan, '2026-12-07')).toBeNull();
+    expect(plannedUnits(plan, '2026-12-29')).toBeNull();
   });
 });

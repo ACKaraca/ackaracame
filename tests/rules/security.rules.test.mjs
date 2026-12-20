@@ -664,6 +664,7 @@ describe('German study data', () => {
     await assertSucceeds(admin.doc('learning/almanca/checks/k1').update({ isPublic: true }));
     await assertSucceeds(admin.doc('learning/almanca/days/2026-12-08').set({ id: '2026-12-08', minutes: 90 }));
     await assertSucceeds(admin.collection('learning/almanca/checks').get());
+    await assertSucceeds(admin.doc('learning/almanca/chats/s1').set({ id: 's1', date: '2026-12-15', note: 'Sipariş.', isPublic: true }));
 
     for (const db of [
       testEnv.unauthenticatedContext().firestore(),
@@ -678,7 +679,32 @@ describe('German study data', () => {
       await assertFails(db.doc('learning/almanca/days/2026-12-08').get());
       await assertFails(db.doc('learning/almanca/checks/k2').set({ ...check, id: 'k2' }));
       await assertFails(db.doc('learning/almanca/days/2026-12-08').set({ id: '2026-12-08', minutes: 600 }));
+      await assertFails(db.doc('learning/almanca/chats/s1').get());
+      await assertFails(db.collection('learning/almanca/chats').where('isPublic', '==', true).get());
     }
+  });
+
+  test('conversation recordings are owner-only audio under a fixed name', async () => {
+    const adminStorage = adminContext().storage();
+    const recording = 'learning/almanca/chats/s1abc.webm';
+    await assertSucceeds(adminStorage.ref(recording).put(IMAGE_BYTES, { contentType: 'audio/webm' }));
+    await assertSucceeds(adminStorage.ref(recording).getMetadata());
+    await assertFails(adminStorage.ref(recording).put(IMAGE_BYTES, { contentType: 'audio/webm' }));
+    await assertFails(adminStorage.ref('learning/almanca/chats/s2.webm').put(IMAGE_BYTES, { contentType: 'image/png' }));
+    await assertFails(adminStorage.ref('learning/almanca/chats/s2.html').put(IMAGE_BYTES, { contentType: 'audio/webm' }));
+    await assertFails(adminStorage.ref('learning/almanca/chats/nested/s2.webm').put(IMAGE_BYTES, { contentType: 'audio/webm' }));
+    await assertFails(adminStorage.ref('learning/almanca/other.webm').put(IMAGE_BYTES, { contentType: 'audio/webm' }));
+
+    for (const context of [
+      testEnv.unauthenticatedContext(),
+      verifiedUserContext(),
+      adminWithoutMfaContext(),
+      wrongUidAdminContext()
+    ]) {
+      await assertFails(context.storage().ref(recording).getMetadata());
+      await assertFails(context.storage().ref('learning/almanca/chats/s3.webm').put(IMAGE_BYTES, { contentType: 'audio/webm' }));
+    }
+    await assertSucceeds(adminStorage.ref(recording).delete());
   });
 
   test('owner writes are limited to the known collections and basic shape', async () => {
@@ -687,6 +713,7 @@ describe('German study data', () => {
     await assertFails(admin.doc('learning/ispanyolca/units/c1-u01').set({ id: 'c1-u01' }));
     await assertFails(admin.doc('learning/almanca/units/c1-u01').set({ id: 'c1-u02' }));
     await assertFails(admin.doc('learning/almanca/checks/k1').set({ ...check, isPublic: 'yes' }));
+    await assertFails(admin.doc('learning/almanca/chats/s1').set({ id: 's1', note: 'Sipariş.' }));
     await assertFails(admin.doc('learning/almanca/days/2026-12-08').set({ id: '2026-12-08', minutes: 2000 }));
     await assertFails(admin.doc('learning/almanca/units/Bad_Id').set({ id: 'Bad_Id' }));
   });
