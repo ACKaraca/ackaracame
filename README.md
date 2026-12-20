@@ -140,9 +140,9 @@ PR açar. Yönetici olarak PR birleştirirken GitHub kuralı aşma onayı ister
 Workflow uzun ömürlü anahtar kullanmaz. GitHub OIDC belirteci Workload Identity
 Federation ile bir yayın servis hesabına çevrilir; sağlayıcı yalnızca bu deponun
 `refs/heads/master` dalında, `production` ortamını kullanan ve `deploy-master.yml`
-ya da `production-deploy.yml` dosyasından başlayan işlerin belirteçlerini kabul
-eder. Yayın kimliği isteyen yeni bir iş akışı eklerseniz sağlayıcının koşuluna
-dosya adını da ekleyin. Servis hesabının
+dosyasından başlayan işlerin belirteçlerini kabul eder. Yayın kimliği isteyen
+başka bir iş akışını devreye alırsanız sağlayıcının koşuluna dosya adını da
+ekleyin. Servis hesabının
 rolleri `firebase deploy` komutunun gerektirdikleriyle sınırlıdır:
 
 | Rol | Kapsam | Neden |
@@ -206,9 +206,12 @@ eski sitenin görselleri erişilebilir kalır. Aynı `production` ortamını ve 
 yayın sırasını kullanır.
 
 Bu akış henüz devrede değildir: rebuild isteğini GitHub'a gönderen ayarlar
-yapılmadı ve yayın hesabında bu komutun ek olarak istediği yetkiler yok. Devreye
-almak için gerekenler:
+yapılmadı ve yayın hesabında bu komutun ek olarak istediği yetkiler yok. Workflow
+GitHub'da kapalıdır ve kimlik sağlayıcısı bu dosyadan gelen belirteçleri kabul
+etmez. Devreye almak için gerekenler:
 
+- `gh workflow enable production-deploy.yml` ve Workload Identity sağlayıcısının
+  koşuluna `production-deploy.yml` dosyasının eklenmesi.
 - Functions tarafında `SITE_REBUILD_PROVIDER=github`,
   `SITE_REBUILD_WEBHOOK_HOST=api.github.com`, bu depoya `repository_dispatch`
   gönderebilen bir `SITE_REBUILD_WEBHOOK_TOKEN` ve

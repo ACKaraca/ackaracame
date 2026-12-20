@@ -75,6 +75,7 @@ import { projectPublicLearning, validatePhotoCheck, validateSpeech } from './lea
 import { AiProviderError, chatSummary, checkPhotos, liveToken, speechFeedback, synthesizeSpeech } from './learning-ai.js';
 import { getRequestIp, rateLimitSubject } from './request-ip.js';
 import { isOwnerSessionFresh } from './auth-config.js';
+import { purgeExpiredRecords } from './record-retention.js';
 
 initializeApp();
 
@@ -1510,6 +1511,14 @@ export const collectOrphanedMedia = onSchedule({
   maxInstances: 1,
   retryCount: 0
 }, async () => {
+  // shortcut: record retention rides on this nightly job; give it its own schedule if it ever needs different timing.
+  try {
+    const purged = await purgeExpiredRecords({ db, toTimestamp: (ms) => Timestamp.fromMillis(ms) });
+    console.log('Expired records purged.', purged);
+  } catch (error) {
+    console.error('Record retention purge failed.', { code: error?.code || 'unknown' });
+  }
+
   const bucketName = storageBucket.value();
   if (typeof bucketName !== 'string' || bucketName.length < 3) {
     throw new Error('The media bucket is not configured.');
