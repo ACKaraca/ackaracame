@@ -1,4 +1,8 @@
+import { appDataPolicies, type AppDataPageKind } from './appDataPolicies';
 import type { LegalPolicy } from './LegalPage';
+
+type ProductPageKind = AppDataPageKind
+  | 'hypcas-privacy' | 'hypcas-terms' | 'dua-privacy' | 'dua-terms' | 'drawordie-privacy' | 'drawordie-terms';
 
 const l = (tr: string, en: string) => ({ tr, en });
 const updated = l('Son güncelleme: 15 Ekim 2026', 'Last updated: 15 October 2026');
@@ -14,9 +18,10 @@ const changesParagraph = l(
 );
 
 export const productPolicies: Record<
-  'hypcas-privacy' | 'hypcas-terms' | 'dua-privacy' | 'dua-terms' | 'drawordie-privacy' | 'drawordie-terms',
+  ProductPageKind,
   LegalPolicy
 > = {
+  ...appDataPolicies,
   'hypcas-privacy': {
     eyebrow: l('HypCas / yasal', 'HypCas / legal'),
     title: l('HypCas gizlilik politikası', 'HypCas privacy policy'),

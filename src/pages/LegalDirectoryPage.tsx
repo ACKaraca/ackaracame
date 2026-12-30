@@ -47,6 +47,11 @@ export default function LegalDirectoryPage({ documentType }: { documentType: 'pr
         : (locale === 'tr' ? 'Jüri simülasyonu, Rapido kredileri ve topluluk' : 'Jury simulation, Rapido credits, and community'),
       href: privacy ? '/drawordie/privacy' : '/drawordie/terms',
     },
+    ...(privacy ? [{
+      name: 'Tilery',
+      description: locale === 'tr' ? 'Ana ekran uygulaması; veriler cihazda kalır' : 'Home screen app; data stays on the device',
+      href: '/tilery/privacy',
+    }] : []),
   ];
 
   useDocumentMeta({

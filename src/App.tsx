@@ -150,6 +150,11 @@ const PublicRoutes = () => {
       {permanentRoutes ? <Route path="/dua/terms">{() => <LegalPage kind="dua-terms" />}</Route> : null}
       {permanentRoutes ? <Route path="/drawordie/privacy">{() => <LegalPage kind="drawordie-privacy" />}</Route> : null}
       {permanentRoutes ? <Route path="/drawordie/terms">{() => <LegalPage kind="drawordie-terms" />}</Route> : null}
+      {permanentRoutes ? <Route path="/wheretogo/account-delete">{() => <LegalPage kind="wheretogo-account-delete" />}</Route> : null}
+      {permanentRoutes ? <Route path="/dua/account-delete">{() => <LegalPage kind="dua-account-delete" />}</Route> : null}
+      {permanentRoutes ? <Route path="/hypcas/account-delete">{() => <LegalPage kind="hypcas-account-delete" />}</Route> : null}
+      {permanentRoutes ? <Route path="/tilery/account-delete">{() => <LegalPage kind="tilery-account-delete" />}</Route> : null}
+      {permanentRoutes ? <Route path="/tilery/privacy">{() => <LegalPage kind="tilery-privacy" />}</Route> : null}
       {permanentRoutes ? <Route path="/all/privacy">{() => <LegalDirectoryPage documentType="privacy" />}</Route> : null}
       {permanentRoutes ? <Route path="/all/terms">{() => <LegalDirectoryPage documentType="terms" />}</Route> : null}
       {permanentRoutes ? <Route path="/pafta/:qrCode" component={LegacyPaftaPage} /> : null}

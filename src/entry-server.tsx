@@ -73,6 +73,11 @@ const StaticRoutes = () => {
       {permanentRoutes ? <Route path="/dua/terms">{() => <LegalPage kind="dua-terms" />}</Route> : null}
       {permanentRoutes ? <Route path="/drawordie/privacy">{() => <LegalPage kind="drawordie-privacy" />}</Route> : null}
       {permanentRoutes ? <Route path="/drawordie/terms">{() => <LegalPage kind="drawordie-terms" />}</Route> : null}
+      {permanentRoutes ? <Route path="/wheretogo/account-delete">{() => <LegalPage kind="wheretogo-account-delete" />}</Route> : null}
+      {permanentRoutes ? <Route path="/dua/account-delete">{() => <LegalPage kind="dua-account-delete" />}</Route> : null}
+      {permanentRoutes ? <Route path="/hypcas/account-delete">{() => <LegalPage kind="hypcas-account-delete" />}</Route> : null}
+      {permanentRoutes ? <Route path="/tilery/account-delete">{() => <LegalPage kind="tilery-account-delete" />}</Route> : null}
+      {permanentRoutes ? <Route path="/tilery/privacy">{() => <LegalPage kind="tilery-privacy" />}</Route> : null}
       {permanentRoutes ? <Route path="/all/privacy">{() => <LegalDirectoryPage documentType="privacy" />}</Route> : null}
       {permanentRoutes ? <Route path="/all/terms">{() => <LegalDirectoryPage documentType="terms" />}</Route> : null}
       <Route component={NotFoundPage} />
@@ -204,6 +209,26 @@ const permanentMeta: Record<string, LocalizedStaticMetaCopy> = {
     { title: 'Draw or Die kullanım koşulları', description: 'Draw or Die jüri simülasyonu, Rapido kredileri ve topluluk özellikleri için kullanım koşulları.', type: 'website' },
     { title: 'Draw or Die terms of use', description: 'Terms for the Draw or Die jury simulation, Rapido credits, and community features.', type: 'website' },
   ),
+  '/wheretogo/account-delete': localizedMeta(
+    { title: 'WhereToGo hesap ve veri silme', description: 'WhereToGo hesabınızı ve verilerinizi silme talebi. Geliştirici: ACKARACA.', type: 'website' },
+    { title: 'WhereToGo account and data deletion', description: 'Request deletion of your WhereToGo account and data. Developer: ACKARACA.', type: 'website' },
+  ),
+  '/dua/account-delete': localizedMeta(
+    { title: 'DuaAPP hesap ve veri silme', description: 'DuaAPP hesabınızı ve verilerinizi uygulamadan veya e-posta ile silme. Geliştirici: ACKARACA.', type: 'website' },
+    { title: 'DuaAPP account and data deletion', description: 'Delete your DuaAPP account and data in the app or by email. Developer: ACKARACA.', type: 'website' },
+  ),
+  '/hypcas/account-delete': localizedMeta(
+    { title: 'HypCas veri silme', description: 'HypCas hesap kullanmaz; cihazdaki verileri ve satın alma kayıtlarını silme yolları. Geliştirici: ACKARACA.', type: 'website' },
+    { title: 'HypCas data deletion', description: 'HypCas has no accounts; how to delete on-device data and purchase records. Developer: ACKARACA.', type: 'website' },
+  ),
+  '/tilery/account-delete': localizedMeta(
+    { title: 'Tilery veri silme', description: 'Tilery hesap kullanmaz; cihazdaki verileri silme yolları. Geliştirici: ACKARACA.', type: 'website' },
+    { title: 'Tilery data deletion', description: 'Tilery has no accounts; how to delete the data on your device. Developer: ACKARACA.', type: 'website' },
+  ),
+  '/tilery/privacy': localizedMeta(
+    { title: 'Tilery gizlilik politikası', description: 'Tilery ana ekran uygulamasının gizlilik politikası. Geliştirici: ACKARACA.', type: 'website' },
+    { title: 'Tilery privacy policy', description: 'Privacy policy of the Tilery home screen app. Developer: ACKARACA.', type: 'website' },
+  ),
   '/all/privacy': localizedMeta(
     { title: 'Gizlilik politikaları — ACKaraca', description: 'ACKARACA ürünleri için güncel gizlilik politikaları dizini.', type: 'website', noIndex: true },
     { title: 'Privacy policies — ACKaraca', description: 'Current privacy-policy directory for ACKARACA products.', type: 'website', noIndex: true },
@@ -295,5 +320,5 @@ export const staticPaths = [
   ...localizablePaths,
   ...localizablePaths.map((path) => localePath(path, 'en')),
   '/account-delete', '/dua/news', '/wheretogo/news', '/wheretogo/csam', '/wheretogo/privacy', '/wheretogo/terms',
-  '/hypcas/privacy', '/hypcas/terms', '/dua/privacy', '/dua/terms', '/drawordie/privacy', '/drawordie/terms', '/all/privacy', '/all/terms',
+  '/hypcas/privacy', '/hypcas/terms', '/dua/privacy', '/dua/terms', '/drawordie/privacy', '/drawordie/terms', '/all/privacy', '/all/terms', '/wheretogo/account-delete', '/dua/account-delete', '/hypcas/account-delete', '/tilery/account-delete', '/tilery/privacy',
 ];

@@ -13,6 +13,7 @@ const LOCALE_NEUTRAL_PUBLIC_ROUTES = [
   '/dua',
   '/wheretogo',
   '/hypcas',
+  '/tilery',
   '/drawordie',
   '/all',
   '/pafta',

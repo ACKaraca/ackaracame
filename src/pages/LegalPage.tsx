@@ -12,9 +12,11 @@ import {
   type SiteLegalPageKind,
 } from '../data/siteLegalPolicies';
 import { productPolicies } from './legalProductPolicies';
+import type { AppDataPageKind } from './appDataPolicies';
 
 export type { LegalPolicy };
 export type LegalPageKind = SiteLegalPageKind | 'account-deletion' | 'wheretogo-privacy' | 'wheretogo-terms' | 'wheretogo-csam' | 'dua-news' | 'wheretogo-news'
+  | AppDataPageKind
   | 'hypcas-privacy' | 'hypcas-terms' | 'dua-privacy' | 'dua-terms' | 'drawordie-privacy' | 'drawordie-terms';
 
 export const policies: Record<LegalPageKind, LegalPolicy> = {
@@ -144,6 +146,9 @@ export default function LegalPage({ kind }: { kind: LegalPageKind }) {
     'hypcas-privacy': '/hypcas/privacy', 'hypcas-terms': '/hypcas/terms',
     'dua-privacy': '/dua/privacy', 'dua-terms': '/dua/terms',
     'drawordie-privacy': '/drawordie/privacy', 'drawordie-terms': '/drawordie/terms',
+    'wheretogo-account-delete': '/wheretogo/account-delete', 'dua-account-delete': '/dua/account-delete',
+    'hypcas-account-delete': '/hypcas/account-delete', 'tilery-account-delete': '/tilery/account-delete',
+    'tilery-privacy': '/tilery/privacy',
   };
 
   useDocumentMeta({

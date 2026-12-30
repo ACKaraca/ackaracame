@@ -108,3 +108,11 @@ describe('localized static portfolio output', () => {
     }
   });
 });
+
+describe('app store legal pages', () => {
+  it.each(['wheretogo', 'dua', 'hypcas', 'tilery'])('prerenders the %s deletion page with the developer name', (app) => {
+    const path = `/${app}/account-delete`;
+    expect(staticPaths).toContain(path);
+    expect(render(path)).toContain('ACKARACA (Ahmet Cem Karaca)');
+  });
+});
